@@ -1,0 +1,53 @@
+openapi: 3.0.0
+info:
+  title: Call Booking API
+  description: 'Календарь звонков: владелец публикует типы встреч, гость записывается на слот.'
+  version: 0.0.0
+tags:
+  - name: event-types
+paths:
+  /api/event-types:
+    get:
+      operationId: EventTypes_list
+      description: Список типов встреч.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventType'
+      tags:
+        - event-types
+components:
+  schemas:
+    EventType:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - durationMinutes
+      properties:
+        id:
+          type: string
+          description: Идентификатор типа встречи.
+        title:
+          type: string
+          description: Название, например «Консультация».
+        description:
+          type: string
+          description: Описание для гостя.
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 15
+          description: Длительность в минутах, кратна 15.
+      description: Тип встречи, который создаёт владелец.
+servers:
+  - url: /
+    description: Тот же хост, что и фронтенд
+    variables: {}
