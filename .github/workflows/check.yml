@@ -1,0 +1,98 @@
+name: Check
+
+# Проверки dev-quality-gates. Тот же `mise run check`, что и в git-хуках,
+# плюс то, что требует истории git или сети: сгенерированный код, заголовки
+# коммитов, секреты в истории пуша, ломающие изменения API, уязвимости.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  # Новая уязвимость появляется в базе без изменений в репозитории.
+  schedule:
+    - cron: "0 6 * * 1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FROM: ${{ github.event.pull_request.base.sha || github.event.before }}
+      TO: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile
+          uv sync --locked --directory backend
+
+      - name: Run checks
+        run: mise run check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generated code is up to date
+        run: mise run generate:check
+
+      - name: Range
+        id: range
+        run: |
+          if [ "$FROM" = "0000000000000000000000000000000000000000" ]; then
+            echo "from=$(git rev-list --max-parents=0 "$TO" | tail -n 1)" >> "$GITHUB_OUTPUT"
+          else
+            echo "from=$FROM" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit messages
+        run: pnpm exec commitlint --from "$RANGE_FROM" --to "$TO"
+        env:
+          RANGE_FROM: ${{ steps.range.outputs.from }}
+
+      - name: Secrets in pushed history
+        run: betterleaks git --log-opts="$RANGE_FROM..$TO" --no-banner .
+        env:
+          RANGE_FROM: ${{ steps.range.outputs.from }}
+
+      - name: Breaking API changes
+        run: |
+          if git cat-file -e "$RANGE_FROM:openapi/openapi.yaml" 2>/dev/null; then
+            git show "$RANGE_FROM:openapi/openapi.yaml" > /tmp/openapi-base.yaml
+            oasdiff breaking /tmp/openapi-base.yaml openapi/openapi.yaml --fail-on ERR
+          else
+            echo "Нет базовой версии контракта, сравнивать не с чем."
+          fi
+        env:
+          RANGE_FROM: ${{ steps.range.outputs.from }}
+
+      - name: Vulnerabilities
+        run: osv-scanner scan source --lockfile pnpm-lock.yaml --lockfile backend/uv.lock
+
+  vulnerabilities:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Vulnerabilities
+        run: osv-scanner scan source --lockfile pnpm-lock.yaml --lockfile backend/uv.lock
