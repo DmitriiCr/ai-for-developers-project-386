@@ -45,3 +45,17 @@ CI пересобирает их (`mise run generate:check`) и падает, е
 - Не используйте `git commit --no-verify`: CI всё равно запустит те же проверки.
 - Не редактируйте `.github/workflows/hexlet-check.yml` — его генерирует Хекслет.
 - Actions в workflow закрепляются по полному SHA коммита с комментарием версии.
+
+## Agent skills
+
+### Issue tracker
+
+Задачи и спецификации живут в GitHub Issues этого репозитория, работа через `gh`. См. `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Стандартные метки: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. См. `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` и `docs/adr/` в корне. См. `docs/agents/domain.md`.
