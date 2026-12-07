@@ -22,9 +22,7 @@ export function ownerDayOf(moment: string, timeZone: string): string {
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(new Date(moment))
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((p) => p.type === type)?.value ?? ''
-  return `${part('year')}-${part('month')}-${part('day')}`
+  return `${partOf(parts, 'year')}-${partOf(parts, 'month')}-${partOf(parts, 'day')}`
 }
 
 /**
@@ -58,9 +56,15 @@ function zoneName(
   timeZone: string,
   timeZoneName: Intl.DateTimeFormatOptions['timeZoneName'],
 ): string {
-  return (
-    new Intl.DateTimeFormat(LOCALE, { timeZone, timeZoneName })
-      .formatToParts(moment)
-      .find((part) => part.type === 'timeZoneName')?.value ?? timeZone
-  )
+  const parts = new Intl.DateTimeFormat(LOCALE, { timeZone, timeZoneName }).formatToParts(moment)
+  return partOf(parts, 'timeZoneName')
+}
+
+/** Значение части `formatToParts` по типу; без неё результат был бы неверным. */
+function partOf(parts: Intl.DateTimeFormatPart[], type: Intl.DateTimeFormatPartTypes): string {
+  const part = parts.find((p) => p.type === type)
+  if (part === undefined) {
+    throw new Error(`Intl не вернул часть «${type}»`)
+  }
+  return part.value
 }
