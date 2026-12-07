@@ -39,7 +39,8 @@ description = "TypeSpec → openapi/openapi.yaml → клиент фронтен
 run = [
   "pnpm --filter @call-booking/spec run build",
   "pnpm --filter @call-booking/spec run client",
-  "uv run --directory backend datamodel-codegen --input ../openapi/openapi.yaml --input-file-type openapi --output app/generated/models.py --output-model-type pydantic_v2.BaseModel --target-python-version 3.14 --use-annotated --field-constraints --disable-timestamp --formatters ruff-check ruff-format --custom-file-header \"# Code generated from openapi/openapi.yaml by mise run generate. DO NOT EDIT.\"",
+  # Остальные настройки генератора — в [tool.datamodel-codegen] из backend/pyproject.toml.
+  "uv run --directory backend datamodel-codegen --input ../openapi/openapi.yaml --output app/generated/models.py",
 ]
 
 [tasks."generate:check"]
