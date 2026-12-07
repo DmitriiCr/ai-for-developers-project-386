@@ -13,6 +13,8 @@ import pytest
 from datamodel_code_generator import generate, load_pyproject_config
 from pydantic import BaseModel, ValidationError
 
+from app.owner_time import to_utc
+
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 OPENAPI_FRAGMENT = {
@@ -64,7 +66,7 @@ def test_moment_in_utc_is_serialized_with_z_and_without_fractions(
     meeting_model: type[BaseModel],
 ) -> None:
     received = meeting_model.model_validate({"startsAt": "2026-12-08T10:00:00.000+03:00"})
-    in_utc = received.model_dump()["startsAt"].astimezone(UTC)
+    in_utc = to_utc(received.model_dump()["startsAt"])
 
     meeting = meeting_model.model_validate({"startsAt": in_utc})
 
