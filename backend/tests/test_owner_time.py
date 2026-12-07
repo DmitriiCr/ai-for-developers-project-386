@@ -1,6 +1,6 @@
-import time as process_clock
+import time as time_module
 from collections.abc import Callable, Iterator
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 
 import pytest
 
@@ -23,18 +23,20 @@ def process_time_zone(
     if zone is None:
         yield
         return
-    if not hasattr(process_clock, "tzset"):
+    if not hasattr(time_module, "tzset"):
         pytest.skip("time.tzset недоступен под Windows")
     monkeypatch.setenv("TZ", zone)
-    process_clock.tzset()
+    time_module.tzset()
     yield
     monkeypatch.undo()
-    process_clock.tzset()
+    time_module.tzset()
 
 
 def test_owner_day_is_a_half_interval_of_utc_moments() -> None:
     start, end = owner_day_bounds(date(2026, 12, 8))
 
+    assert start.tzinfo is UTC
+    assert end.tzinfo is UTC
     assert start.isoformat() == "2026-12-07T21:00:00+00:00"
     assert end.isoformat() == "2026-12-08T21:00:00+00:00"
 
@@ -42,6 +44,7 @@ def test_owner_day_is_a_half_interval_of_utc_moments() -> None:
 def test_owner_local_time_becomes_a_utc_moment() -> None:
     moment = owner_local_to_utc(date(2026, 12, 8), time(9, 0))
 
+    assert moment.tzinfo is UTC
     assert moment.isoformat() == "2026-12-08T06:00:00+00:00"
 
 
@@ -62,7 +65,10 @@ def test_moment_belongs_to_owner_calendar_day(moment: str, owner_day: date) -> N
     ["2026-12-08T10:00:00+03:00", "2026-12-08T07:00:00Z", "2026-12-08T07:00:00.000Z"],
 )
 def test_moment_with_any_offset_becomes_the_same_utc_moment(moment: str) -> None:
-    assert to_utc(datetime.fromisoformat(moment)).isoformat() == "2026-12-08T07:00:00+00:00"
+    in_utc = to_utc(datetime.fromisoformat(moment))
+
+    assert in_utc.tzinfo is UTC
+    assert in_utc.isoformat() == "2026-12-08T07:00:00+00:00"
 
 
 @pytest.mark.parametrize("convert", [to_utc, owner_day_of])
