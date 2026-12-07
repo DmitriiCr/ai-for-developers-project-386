@@ -11,5 +11,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
+    // Пояс процесса западнее UTC и не пояс владельца: тесты времени доказывают,
+    // что результат не зависит от пояса браузера (docs/product-rules.md,
+    // «Время и часовой пояс»). Задан здесь, а не в shell, чтобы работать и под Windows.
+    env: { TZ: 'America/New_York' },
   },
 })
