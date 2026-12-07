@@ -28,6 +28,7 @@ local fast = new Mapping<String, Step> {
   }
   ["rumdl"] = Builtins.rumdl
   ["jactionlint"] = Builtins.jactionlint
+  ["hadolint"] = Builtins.hadolint
   ["agnix"] {
     glob = List("AGENTS.md", "CLAUDE.md")
     check = "agnix --strict {{files}}"

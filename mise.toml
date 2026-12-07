@@ -14,6 +14,7 @@ pkl = "0.33.1"
 
 # Проверки dev-quality-gates.
 betterleaks = "1.10.1"
+hadolint = "2.15.1"
 jactionlint = "2.7.0"
 # jactionlint проверяет им run-скрипты в workflow.
 shellcheck = "0.11.0"
