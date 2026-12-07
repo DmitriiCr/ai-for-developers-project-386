@@ -4,7 +4,7 @@
 amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
 import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
 
-local frontendSources = List("frontend/**/*.ts", "frontend/**/*.tsx", "frontend/**/*.json", "frontend/**/*.css")
+local frontendSources = List("frontend/**/*.ts", "frontend/**/*.tsx", "frontend/**/*.json", "frontend/**/*.jsonc", "frontend/**/*.css")
 
 // Быстрые проверки на staged-файлах при каждом коммите.
 local fast = new Mapping<String, Step> {
@@ -36,7 +36,7 @@ local fast = new Mapping<String, Step> {
   // Фронтенд: TypeScript + React.
   ["oxfmt"] {
     dir = "frontend"
-    glob = List("**/*.ts", "**/*.tsx", "**/*.json", "**/*.css")
+    glob = List("**/*.ts", "**/*.tsx", "**/*.json", "**/*.jsonc", "**/*.css")
     check = "pnpm exec oxfmt --check --no-error-on-unmatched-pattern {{files}}"
     fix = "pnpm exec oxfmt --no-error-on-unmatched-pattern {{files}}"
   }
