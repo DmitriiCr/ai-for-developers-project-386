@@ -7,6 +7,7 @@ dependencies = [
     "fastapi>=0.165.0",
     "pydantic>=2.14.4",
     "starlette>=1.10.0",
+    "tzdata>=2026.6",
     "uvicorn>=0.55.0",
 ]
 
@@ -45,7 +46,9 @@ known_first_party = ["app"]
 
 [tool.deptry.per_rule_ignores]
 # uvicorn запускается командой, а не импортом.
-DEP002 = ["uvicorn"]
+# tzdata не импортируется: это база поясов, которую zoneinfo читает сам,
+# когда в ОС её нет (Windows). Без неё ZoneInfo("Europe/Moscow") падает.
+DEP002 = ["uvicorn", "tzdata"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
