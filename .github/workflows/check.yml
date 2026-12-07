@@ -83,6 +83,22 @@ jobs:
       - name: Vulnerabilities
         run: osv-scanner scan source --lockfile pnpm-lock.yaml --lockfile backend/uv.lock
 
+  # Сборку и запуск образа `mise run check` не покрывает: локально Docker может
+  # быть недоступен (ADR 0001).
+  docker-smoke:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Docker image smoke test
+        run: mise run docker:smoke
+
   vulnerabilities:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest

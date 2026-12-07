@@ -61,3 +61,7 @@ run = [
   "uv run --directory backend pytest",
   "pnpm --filter @call-booking/frontend run test",
 ]
+
+[tasks."docker:smoke"]
+description = "Собрать образ, запустить с PORT=8080 и проверить /, /book, /api/event-types (нужен Docker)"
+run = "bash scripts/docker-smoke.sh"

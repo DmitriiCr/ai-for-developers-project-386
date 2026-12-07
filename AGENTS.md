@@ -8,15 +8,18 @@
 - `openapi/openapi.yaml` — OpenAPI, сгенерированный из `spec/`.
 - `backend/` — FastAPI, Python 3.14, зависимости через uv (`pyproject.toml`, `uv.lock`).
 - `frontend/` — Vite + React + TypeScript, зависимости через pnpm.
+- `Dockerfile` и `.dockerignore` — один образ, FastAPI отдаёт API и собранный фронтенд (папка из `FRONTEND_DIST`, см. ADR 0001).
 - `mise.toml` — версии всех инструментов и задачи. `hk.pkl` — git-хуки и набор проверок.
+- `docs/adr/` — архитектурные решения, `GLOSSARY.md` — термины предметной области (см. [Agent skills](#agent-skills)).
 
 ## Команды
 
 - `mise install`, затем `mise run setup` — инструменты, зависимости и git-хуки.
-- `mise run check` — все проверки, тот же набор, что запускает CI. Изменение не готово, пока эта команда не проходит.
+- `mise run check` — все проверки, кроме сборки и запуска Docker-образа (`mise run docker:smoke`, в CI). Изменение не готово, пока эта команда не проходит.
 - `mise run fix` — безопасные автоисправления (форматирование, часть правил линтеров).
 - `mise run generate` — пересобрать всё, что генерируется из контракта.
-- `mise run test` — тесты бэкенда.
+- `mise run test` — тесты бэкенда (pytest) и фронтенда (Vitest).
+- `mise run docker:smoke` — собрать образ, запустить с `PORT=8080` и проверить `/`, `/book`, `/api/event-types`; нужен Docker, в CI запускается отдельной задачей.
 
 ## Сгенерированные файлы
 
