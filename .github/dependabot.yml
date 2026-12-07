@@ -15,6 +15,11 @@ updates:
       npm-minor-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    ignore:
+      # TypeScript 7 в spec/ ломает сборку TypeSpec (`mise run generate`, PR #1).
+      # Снять после реализации функций и Docker-образа, проверив совместимость.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "uv"
     directory: "/backend"
