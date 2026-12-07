@@ -70,6 +70,10 @@ local all = (fast) {
     glob = frontendSources
     check = "pnpm --filter @call-booking/frontend run --silent typecheck"
   }
+  ["vitest"] {
+    glob = frontendSources
+    check = "pnpm --filter @call-booking/frontend run --silent test"
+  }
   ["knip"] {
     glob = frontendSources
     check = "pnpm --filter @call-booking/frontend run --silent knip"

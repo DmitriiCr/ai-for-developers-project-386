@@ -55,5 +55,8 @@ description = "Применить безопасные автоисправле�
 run = "hk fix --all"
 
 [tasks.test]
-description = "Тесты бэкенда"
-run = "uv run --directory backend pytest"
+description = "Тесты бэкенда (pytest) и фронтенда (Vitest)"
+run = [
+  "uv run --directory backend pytest",
+  "pnpm --filter @call-booking/frontend run test",
+]
