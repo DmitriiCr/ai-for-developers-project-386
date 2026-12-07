@@ -49,3 +49,18 @@ DEP002 = ["uvicorn"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# Настройки генератора моделей для `mise run generate` и tests/test_generated_datetime.py,
+# задача передаёт только пути входа и выхода.
+[tool.datamodel-codegen]
+input-file-type = "openapi"
+output-model-type = "pydantic_v2.BaseModel"
+target-python-version = "3.14"
+use-annotated = true
+field-constraints = true
+disable-timestamp = true
+formatters = ["ruff-check", "ruff-format"]
+custom-file-header = "# Code generated from openapi/openapi.yaml by mise run generate. DO NOT EDIT."
+# Моменты только со смещением: docs/product-rules.md, «Время и часовой пояс», ADR 0002.
+# Это значение по умолчанию для pydantic_v2, явная настройка закрепляет поведение.
+output-datetime-class = "AwareDatetime"
