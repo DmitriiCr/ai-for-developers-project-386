@@ -35,6 +35,20 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
 
+  # Базовые образы в Dockerfile закреплены по digest; Dependabot обновляет digest.
+  - package-ecosystem: "docker"
+    directory: "/"
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore"
+    groups:
+      docker:
+        patterns: ["*"]
+
   - package-ecosystem: "github-actions"
     directory: "/"
     cooldown:
