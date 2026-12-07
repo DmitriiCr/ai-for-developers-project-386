@@ -10,6 +10,7 @@
 - `frontend/` — Vite + React + TypeScript, зависимости через pnpm.
 - `Dockerfile` и `.dockerignore` — один образ, FastAPI отдаёт API и собранный фронтенд (папка из `FRONTEND_DIST`, см. ADR 0001).
 - `mise.toml` — версии всех инструментов и задачи. `hk.pkl` — git-хуки и набор проверок.
+- `docs/product-rules.md` — правила продукта, единственный их источник; спецификация, `README.md` и doc-комментарии `spec/main.tsp` ссылаются на него.
 - `docs/adr/` — архитектурные решения, `GLOSSARY.md` — термины предметной области (см. [Agent skills](#agent-skills)).
 
 ## Команды
