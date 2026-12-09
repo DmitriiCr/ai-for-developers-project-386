@@ -44,9 +44,9 @@ run = [
 ]
 
 [tasks."generate:check"]
-description = "Сгенерированные файлы совпадают с контрактом (для CI)"
+description = "Сгенерированные файлы совпадают с контрактом, новых незакоммиченных нет (для CI)"
 depends = ["generate"]
-run = "git diff --exit-code -- openapi frontend/src/api backend/app/generated"
+run = "bash scripts/generate-check.sh"
 
 [tasks.check]
 description = "Все проверки, тот же набор, что запускает CI"
