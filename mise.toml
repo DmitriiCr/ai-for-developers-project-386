@@ -44,9 +44,9 @@ run = [
 ]
 
 [tasks."generate:check"]
-description = "Сгенерированные файлы совпадают с контрактом (для CI)"
+description = "Сгенерированные файлы совпадают с контрактом, новых незакоммиченных нет (для CI)"
 depends = ["generate"]
-run = "git diff --exit-code -- openapi frontend/src/api backend/app/generated"
+run = "bash scripts/generate-check.sh"
 
 [tasks.check]
 description = "Все проверки, тот же набор, что запускает CI"
@@ -62,6 +62,14 @@ run = [
   "uv run --directory backend pytest",
   "pnpm --filter @call-booking/frontend run test",
 ]
+
+[tasks."dev:backend"]
+description = "API для разработки: uvicorn с перезапуском на http://localhost:8000"
+run = "uv run --directory backend uvicorn app.main:app --reload --port 8000"
+
+[tasks."dev:frontend"]
+description = "Фронтенд для разработки: Vite на http://localhost:5173, /api проксируется на :8000"
+run = "pnpm --filter @call-booking/frontend run dev"
 
 [tasks."docker:smoke"]
 description = "Собрать образ, запустить с PORT=8080 и проверить /, /book, /api/event-types (нужен Docker)"

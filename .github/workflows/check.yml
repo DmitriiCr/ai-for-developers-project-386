@@ -3,19 +3,19 @@ name: Check
 # Проверки dev-quality-gates. Тот же `mise run check`, что и в git-хуках,
 # плюс то, что требует истории git или сети: сгенерированный код, заголовки
 # коммитов, секреты в истории пуша, ломающие изменения API, уязвимости.
+# На каждый push в любую ветку (требование ревью): ветка без PR тоже
+# проверяется, а на PR видны те же проверки, потому что они привязаны к коммиту.
+# Теги release-please (`branches` их не включает) не проверяются повторно.
 on:
   push:
     branches:
-      - main
-  pull_request:
-    branches:
-      - main
+      - "**"
   # Новая уязвимость появляется в базе без изменений в репозитории.
   schedule:
     - cron: "0 6 * * 1"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -27,8 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      FROM: ${{ github.event.pull_request.base.sha || github.event.before }}
-      TO: ${{ github.event.pull_request.head.sha || github.sha }}
+      FROM: ${{ github.event.before }}
+      TO: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,8 +53,14 @@ jobs:
       - name: Range
         id: range
         run: |
+          # Первый push новой ветки: before пустой. Берём коммиты ветки от main,
+          # а не всю историю репозитория с самого первого коммита.
           if [ "$FROM" = "0000000000000000000000000000000000000000" ]; then
-            echo "from=$(git rev-list --max-parents=0 "$TO" | tail -n 1)" >> "$GITHUB_OUTPUT"
+            if base=$(git merge-base origin/main "$TO" 2>/dev/null); then
+              echo "from=$base" >> "$GITHUB_OUTPUT"
+            else
+              echo "from=$(git rev-list --max-parents=0 "$TO" | tail -n 1)" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "from=$FROM" >> "$GITHUB_OUTPUT"
           fi
