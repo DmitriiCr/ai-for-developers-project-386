@@ -52,18 +52,10 @@ jobs:
 
       - name: Range
         id: range
+        # Обычный push, новая ветка и force-push: логика в scripts/commit-range.sh.
         run: |
-          # Первый push новой ветки: before пустой. Берём коммиты ветки от main,
-          # а не всю историю репозитория с самого первого коммита.
-          if [ "$FROM" = "0000000000000000000000000000000000000000" ]; then
-            if base=$(git merge-base origin/main "$TO" 2>/dev/null); then
-              echo "from=$base" >> "$GITHUB_OUTPUT"
-            else
-              echo "from=$(git rev-list --max-parents=0 "$TO" | tail -n 1)" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            echo "from=$FROM" >> "$GITHUB_OUTPUT"
-          fi
+          from=$(bash scripts/commit-range.sh "$FROM" "$TO")
+          echo "from=$from" >> "$GITHUB_OUTPUT"
 
       - name: Commit messages
         run: pnpm exec commitlint --from "$RANGE_FROM" --to "$TO"
