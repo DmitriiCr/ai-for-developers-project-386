@@ -23,6 +23,11 @@
 - `mise run test` — тесты бэкенда (pytest) и фронтенда (Vitest).
 - `mise run docker:smoke` — собрать образ, запустить с `PORT=8080` и проверить `/`, `/book`, `/api/event-types`; нужен Docker, в CI запускается отдельной задачей.
 
+Запуск для разработки, в двух терминалах:
+
+- `mise run dev:backend` — API (uvicorn с перезапуском при правках) на `http://localhost:8000`.
+- `mise run dev:frontend` — Vite на `http://localhost:5173`; запросы `/api` он проксирует на `:8000`, поэтому бэкенд должен быть запущен.
+
 ## Сгенерированные файлы
 
 Эти файлы никогда не правятся вручную. Меняйте `spec/main.tsp` и запускайте `mise run generate`:
@@ -39,12 +44,14 @@ CI пересобирает их (`mise run generate:check`) и падает, е
 
 - `feat:` — новая функциональность (minor).
 - `fix:`, `perf:` — исправление ошибки или ускорение (patch).
-- `feat!:` или строка `BREAKING CHANGE:` в теле — ломающее изменение (major; пока версия ниже 1.0.0 — minor).
+- `feat!:` или строка `BREAKING CHANGE:` в теле — ломающее изменение (major).
 - `docs:`, `test:`, `refactor:`, `build:`, `ci:`, `chore:`, `style:` — без релиза.
 
 Версия проекта — в `.release-please-manifest.json` и `version.txt`. Их, как и `CHANGELOG.md`, меняет только release-please; поля `version` в `package.json` и `pyproject.toml` релизом не считаются.
 
 Один коммит — одна тема.
+
+Коммит с работой по тикету ссылается на тикет: номер в заголовке (`feat(backend): модуль времени владельца (#18)`) или строка `Refs #18` / `Closes #18` в теле. Заголовок PR, который вливается через squash, тоже содержит номер тикета. Без ссылки остаются только коммиты Dependabot и release-please. Нет тикета на работу — сначала создайте его.
 
 ## Правила проверок
 

@@ -63,6 +63,14 @@ run = [
   "pnpm --filter @call-booking/frontend run test",
 ]
 
+[tasks."dev:backend"]
+description = "API для разработки: uvicorn с перезапуском на http://localhost:8000"
+run = "uv run --directory backend uvicorn app.main:app --reload --port 8000"
+
+[tasks."dev:frontend"]
+description = "Фронтенд для разработки: Vite на http://localhost:5173, /api проксируется на :8000"
+run = "pnpm --filter @call-booking/frontend run dev"
+
 [tasks."docker:smoke"]
 description = "Собрать образ, запустить с PORT=8080 и проверить /, /book, /api/event-types (нужен Docker)"
 run = "bash scripts/docker-smoke.sh"
