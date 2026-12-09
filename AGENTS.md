@@ -10,6 +10,7 @@
 - `frontend/` — Vite + React + TypeScript, зависимости через pnpm.
 - `Dockerfile` и `.dockerignore` — один образ, FastAPI отдаёт API и собранный фронтенд (папка из `FRONTEND_DIST`, см. ADR 0001).
 - `mise.toml` — версии всех инструментов и задачи. `hk.pkl` — git-хуки и набор проверок.
+- `release-please-config.json`, `.release-please-manifest.json`, `version.txt`, `CHANGELOG.md` — релизы через release-please (см. «Коммиты»).
 - `docs/product-rules.md` — правила продукта, единственный их источник; спецификация, `README.md` и doc-комментарии `spec/main.tsp` ссылаются на него.
 - `docs/adr/` — архитектурные решения, `GLOSSARY.md` — термины предметной области (см. [Agent skills](#agent-skills)).
 
@@ -34,12 +35,14 @@ CI пересобирает их (`mise run generate:check`) и падает, е
 
 ## Коммиты
 
-Формат [Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <описание>`. Хук `commit-msg` и CI проверяют заголовок через commitlint. По этим заголовкам release-please будет считать версию и changelog.
+Формат [Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <описание>`. Хук `commit-msg` и CI проверяют заголовок через commitlint. По этим заголовкам release-please (`.github/workflows/release-please.yml`) считает версию и changelog: на каждый push в `main` он открывает или обновляет Release PR, а мерж Release PR создаёт тег `vX.Y.Z` и GitHub Release.
 
 - `feat:` — новая функциональность (minor).
-- `fix:` — исправление ошибки (patch).
-- `feat!:` или строка `BREAKING CHANGE:` в теле — ломающее изменение (major).
-- `docs:`, `test:`, `refactor:`, `build:`, `ci:`, `chore:`, `style:`, `perf:` — без релиза.
+- `fix:`, `perf:` — исправление ошибки или ускорение (patch).
+- `feat!:` или строка `BREAKING CHANGE:` в теле — ломающее изменение (major; пока версия ниже 1.0.0 — minor).
+- `docs:`, `test:`, `refactor:`, `build:`, `ci:`, `chore:`, `style:` — без релиза.
+
+Версия проекта — в `.release-please-manifest.json` и `version.txt`. Их, как и `CHANGELOG.md`, меняет только release-please; поля `version` в `package.json` и `pyproject.toml` релизом не считаются.
 
 Один коммит — одна тема.
 
