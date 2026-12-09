@@ -104,3 +104,21 @@ reason = "tar 7 через @typespec/compiler, вызывается только
 id = "GHSA-xm6h-2993-3ch9"
 effectiveUntil = 2027-03-01
 reason = "tar 7 через @typespec/compiler, вызывается только в tsp install; фикса для tar 7 нет"
+
+[[IgnoredVulns]]
+id = "GHSA-9239-v992-p74f"
+# Короткий срок: исправление уже есть в @typespec/compiler 1.19.0 (tar ^8.0.3), см. #26.
+effectiveUntil = 2027-01-15
+reason = "tar 7 через @typespec/compiler 1.18, вызывается только в tsp install; фикс в TypeSpec 1.19.0 (#26)"
+
+[[IgnoredVulns]]
+id = "GHSA-343g-5v7x-x325"
+# Короткий срок: исправление уже есть в @typespec/compiler 1.19.0 (tar ^8.0.3), см. #26.
+effectiveUntil = 2027-01-15
+reason = "tar 7 через @typespec/compiler 1.18, вызывается только в tsp install; фикс в TypeSpec 1.19.0 (#26)"
+
+[[IgnoredVulns]]
+id = "GHSA-5qxq-cgm8-6j7r"
+# Короткий срок: исправление уже есть в @typespec/compiler 1.19.0 (tar ^8.0.3), см. #26.
+effectiveUntil = 2027-01-15
+reason = "tar 7 через @typespec/compiler 1.18, вызывается только в tsp install; фикс в TypeSpec 1.19.0 (#26)"
