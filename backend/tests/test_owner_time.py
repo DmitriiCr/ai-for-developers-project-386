@@ -1,10 +1,17 @@
 import time as time_module
 from collections.abc import Callable, Iterator
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
+from itertools import pairwise
 
 import pytest
 
-from app.owner_time import owner_day_bounds, owner_day_of, owner_local_to_utc, to_utc
+from app.owner_time import (
+    day_starts,
+    owner_day_bounds,
+    owner_day_of,
+    owner_local_to_utc,
+    to_utc,
+)
 
 
 @pytest.fixture(
@@ -75,3 +82,48 @@ def test_moment_with_any_offset_becomes_the_same_utc_moment(moment: str) -> None
 def test_moment_without_offset_is_rejected(convert: Callable[[datetime], object]) -> None:
     with pytest.raises(ValueError, match="смещения"):
         convert(datetime.fromisoformat("2026-12-08T10:00:00"))
+
+
+# Перечень стартов дня: docs/product-rules.md, «Рабочие часы, шаг сетки и длительность».
+# 2026-12-07 — понедельник, 2026-12-08 — вторник, 2026-12-11 — пятница, 2026-12-12 — суббота.
+
+
+@pytest.mark.parametrize(
+    ("duration_minutes", "last", "count"),
+    [
+        (60, "2026-12-08T14:00:00+00:00", 33),
+        (30, "2026-12-08T14:30:00+00:00", 35),
+        (15, "2026-12-08T14:45:00+00:00", 36),
+        (240, "2026-12-08T11:00:00+00:00", 21),
+    ],
+)
+def test_day_starts_cover_working_hours_for_duration(
+    duration_minutes: int, last: str, count: int
+) -> None:
+    starts = day_starts(date(2026, 12, 8), duration_minutes)
+
+    assert starts[0].isoformat() == "2026-12-08T06:00:00+00:00"
+    assert starts[-1].isoformat() == last
+    assert len(starts) == count
+    assert all(start.tzinfo is UTC for start in starts)
+
+
+def test_day_starts_go_up_by_grid_step() -> None:
+    starts = day_starts(date(2026, 12, 8), 60)
+
+    assert [later - earlier for earlier, later in pairwise(starts)] == [timedelta(minutes=15)] * 32
+
+
+@pytest.mark.parametrize("day", [date(2026, 12, 7), date(2026, 12, 11)])
+def test_monday_and_friday_are_full_working_days(day: date) -> None:
+    starts = day_starts(day, 60)
+
+    assert starts[0] == owner_local_to_utc(day, time(9, 0))
+    assert starts[-1] == owner_local_to_utc(day, time(17, 0))
+    assert len(starts) == 33
+
+
+@pytest.mark.parametrize("day", [date(2026, 12, 12), date(2026, 12, 13)])
+@pytest.mark.parametrize("duration_minutes", [15, 60, 240])
+def test_weekend_has_no_starts(day: date, duration_minutes: int) -> None:
+    assert day_starts(day, duration_minutes) == []

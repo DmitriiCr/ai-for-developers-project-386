@@ -1,6 +1,8 @@
-"""Время владельца: единственное место, где известен Пояс владельца.
+"""Время владельца: единственное место, где известны Пояс владельца, Рабочие часы и Шаг сетки.
 
-Правила: docs/product-rules.md, раздел «Время и часовой пояс», и ADR 0002.
+Правила: docs/product-rules.md, разделы «Время и часовой пояс» и «Рабочие часы, шаг сетки
+и длительность», и ADR 0002. Литералы пояса, рабочих дней, рабочих часов и шага сетки
+записаны только здесь.
 Смещение вычисляется из IANA-имени. Модуль не читает пояс процесса (`TZ`)
 и не берёт «сейчас»: текущий момент передаёт вызывающий код.
 Все возвращаемые моменты — aware `datetime` в UTC.
@@ -12,6 +14,16 @@ from zoneinfo import ZoneInfo
 
 OWNER_TIME_ZONE_NAME: Final = "Europe/Moscow"
 OWNER_TIME_ZONE: Final = ZoneInfo(OWNER_TIME_ZONE_NAME)
+
+GRID_STEP: Final = timedelta(minutes=15)
+"""Шаг сетки: старт кратен ему от полуночи календарного дня владельца."""
+
+WORKING_WEEKDAYS: Final = frozenset({0, 1, 2, 3, 4})
+"""Рабочие дни по `date.weekday()`: понедельник–пятница."""
+
+WORKING_HOURS_START: Final = time(9, 0)
+WORKING_HOURS_END: Final = time(18, 0)
+"""Рабочие часы `[WORKING_HOURS_START, WORKING_HOURS_END)` по поясу владельца."""
 
 
 def to_utc(moment: datetime) -> datetime:
@@ -38,3 +50,23 @@ def owner_day_bounds(day: date) -> tuple[datetime, datetime]:
 def owner_day_of(moment: datetime) -> date:
     """Момент → календарный день владельца, к которому он относится."""
     return to_utc(moment).astimezone(OWNER_TIME_ZONE).date()
+
+
+def day_starts(day: date, duration_minutes: int) -> list[datetime]:
+    """Календарный день владельца и длительность → все старты дня по возрастанию, в UTC.
+
+    Старт лежит на сетке, а слот `[старт, старт + длительность)` целиком внутри рабочих
+    часов. В нерабочий день стартов нет. Бронирования, «сейчас» и окно записи функция
+    не учитывает. Длительность ограничивает контракт на входе API.
+    """
+    if day.weekday() not in WORKING_WEEKDAYS:
+        return []
+    duration = timedelta(minutes=duration_minutes)
+    # Пояс владельца не переходит на летнее время, поэтому шаг в UTC равен шагу по его часам.
+    start = owner_local_to_utc(day, WORKING_HOURS_START)
+    working_end = owner_local_to_utc(day, WORKING_HOURS_END)
+    starts: list[datetime] = []
+    while start + duration <= working_end:
+        starts.append(start)
+        start += GRID_STEP
+    return starts
