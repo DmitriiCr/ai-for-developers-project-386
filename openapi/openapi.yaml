@@ -1,15 +1,17 @@
 openapi: 3.0.0
 info:
   title: Call Booking API
-  description: 'Календарь звонков: владелец публикует типы встреч, гость записывается на слот.'
+  description: |-
+    Календарь звонков: владелец публикует типы встреч, гость записывается на слот.
+    Правила продукта — в docs/product-rules.md, doc-комментарии ссылаются на его разделы.
   version: 0.0.0
 tags:
-  - name: event-types
+  - name: guest
 paths:
   /api/event-types:
     get:
       operationId: EventTypes_list
-      description: Список типов встреч.
+      description: Типы встреч владельца в порядке создания. См. docs/product-rules.md, «Каталог типов встреч».
       parameters: []
       responses:
         '200':
@@ -21,7 +23,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/EventType'
       tags:
-        - event-types
+        - guest
 components:
   schemas:
     EventType:
@@ -34,10 +36,10 @@ components:
       properties:
         id:
           type: string
-          description: Идентификатор типа встречи.
+          description: Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Хранение данных».
         title:
           type: string
-          description: Название, например «Консультация».
+          description: Название, которое гость видит в Каталоге типов встреч.
         description:
           type: string
           description: Описание для гостя.
@@ -45,8 +47,8 @@ components:
           type: integer
           format: int32
           minimum: 15
-          description: Длительность в минутах, кратна 15.
-      description: Тип встречи, который создаёт владелец.
+          description: Длительность в минутах. См. docs/product-rules.md, «Рабочие часы, шаг сетки и длительность».
+      description: Тип встречи, который создаёт владелец. См. docs/product-rules.md, «Каталог типов встреч».
 servers:
   - url: /
     description: Тот же хост, что и фронтенд

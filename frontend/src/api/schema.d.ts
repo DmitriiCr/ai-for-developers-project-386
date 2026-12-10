@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Список типов встреч. */
+        /** @description Типы встреч владельца в порядке создания. См. docs/product-rules.md, «Каталог типов встреч». */
         get: operations["EventTypes_list"];
         put?: never;
         post?: never;
@@ -25,17 +25,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description Тип встречи, который создаёт владелец. */
+        /** @description Тип встречи, который создаёт владелец. См. docs/product-rules.md, «Каталог типов встреч». */
         EventType: {
-            /** @description Идентификатор типа встречи. */
+            /** @description Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Хранение данных». */
             id: string;
-            /** @description Название, например «Консультация». */
+            /** @description Название, которое гость видит в Каталоге типов встреч. */
             title: string;
             /** @description Описание для гостя. */
             description: string;
             /**
              * Format: int32
-             * @description Длительность в минутах, кратна 15.
+             * @description Длительность в минутах. См. docs/product-rules.md, «Рабочие часы, шаг сетки и длительность».
              */
             durationMinutes: number;
         };
