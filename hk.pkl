@@ -44,8 +44,10 @@ local fast = new Mapping<String, Step> {
   ["oxlint"] {
     dir = "frontend"
     glob = List("**/*.ts", "**/*.tsx")
-    // Oxlint по умолчанию выходит с кодом 0 на предупреждениях.
-    check = "pnpm exec oxlint --deny-warnings {{files}}"
+    // Oxlint по умолчанию выходит с кодом 0 на предупреждениях. Без
+    // --no-error-on-unmatched-pattern коммит, где из TS-файлов изменён только
+    // сгенерированный src/api/schema.d.ts (он в ignorePatterns), падает.
+    check = "pnpm exec oxlint --deny-warnings --no-error-on-unmatched-pattern {{files}}"
   }
 
   // Бэкенд: Python + FastAPI.
