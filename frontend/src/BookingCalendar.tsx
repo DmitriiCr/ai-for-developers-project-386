@@ -1,10 +1,12 @@
-// Календарь Страницы типа встречи: дни окна записи из API и выбранный день в `?date=`.
+// Календарь Страницы типа встречи: дни окна записи из API, выбранный день в `?date=`
+// и под календарём слоты выбранного дня.
 // docs/product-rules.md, «Страница типа встречи», «Окно записи», «Показ слотов».
 // «Сегодня» календарь не вычисляет: дни окна отдаёт сервер.
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from './api/client'
 import type { components } from './api/schema'
+import { DaySlots } from './DaySlots'
 import { errorText, GENERIC_ERROR_TEXT } from './error-text'
 import { formatDay } from './time-format'
 
@@ -19,8 +21,22 @@ const DATE_PARAM = 'date'
 
 /** Дни окна записи типа встречи. Компонент пересоздаётся с новым `eventTypeId`. */
 export function BookingCalendar({ eventTypeId }: { eventTypeId: string }) {
-  const state = useWindowDays(eventTypeId)
+  const { state, reload } = useWindowDays(eventTypeId)
   const [searchParams, setSearchParams] = useSearchParams()
+
+  // День вышел из окна, пока страница была открыта: дни запрашиваются заново,
+  // а выбор дня снимается без сообщения об ошибке.
+  function deselectDayOutsideWindow() {
+    reload()
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete(DATE_PARAM)
+        return next
+      },
+      { replace: true },
+    )
+  }
 
   switch (state.status) {
     case 'loading':
@@ -49,17 +65,30 @@ export function BookingCalendar({ eventTypeId }: { eventTypeId: string }) {
               </li>
             ))}
           </ul>
+          {selected !== undefined && (
+            <DaySlots
+              key={selected}
+              eventTypeId={eventTypeId}
+              date={selected}
+              onOutsideWindow={deselectDayOutsideWindow}
+            />
+          )}
         </>
       )
     }
   }
 }
 
-function useWindowDays(eventTypeId: string): WindowDaysState {
+/**
+ * Дни окна записи типа встречи. `reload` запрашивает их заново,
+ * а до ответа на экране остаются прежние дни.
+ */
+function useWindowDays(eventTypeId: string): { state: WindowDaysState; reload: () => void } {
   const [state, setState] = useState<WindowDaysState>({ status: 'loading' })
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
-    // Ответ, пришедший после ухода со страницы, не применяется.
+    // Ответ, пришедший после ухода со страницы или после нового запроса, не применяется.
     let active = true
     api.GET('/api/event-types/{eventTypeId}/days', { params: { path: { eventTypeId } } }).then(
       ({ data, error }) => {
@@ -81,7 +110,8 @@ function useWindowDays(eventTypeId: string): WindowDaysState {
     return () => {
       active = false
     }
-  }, [eventTypeId])
+  }, [eventTypeId, version])
 
-  return state
+  const reload = useCallback(() => setVersion((current) => current + 1), [])
+  return { state, reload }
 }
