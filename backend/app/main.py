@@ -5,9 +5,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, FastAPI, Request
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
+from starlette.routing import Match, Mount
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
+from app.errors import error_responses, install_error_handlers
 from app.generated.models import EventType
 from app.storage import Storage
 
@@ -22,7 +24,12 @@ def get_storage(request: Request) -> Storage:
 StorageDep = Annotated[Storage, Depends(get_storage)]
 
 
-@api.get("/event-types", operation_id="EventTypes_list", tags=["guest"])
+@api.get(
+    "/event-types",
+    operation_id="EventTypes_list",
+    tags=["guest"],
+    responses=error_responses(),
+)
 def list_event_types(storage: StorageDep) -> list[EventType]:
     return storage.list_event_types()
 
@@ -30,31 +37,45 @@ def list_event_types(storage: StorageDep) -> list[EventType]:
 class SpaStaticFiles(StaticFiles):
     """Сборка фронтенда: файл отдаётся как есть, любой другой путь страницы — index.html.
 
-    Под `/api` статика не отвечает никогда: там только API и его JSON 404.
-    Под `/assets` отсутствующий файл тоже 404, чтобы битая ссылка была видна.
+    Под `/assets` отсутствующий файл — 404, чтобы битая ссылка была видна.
     """
 
     async def get_response(self, path: str, scope: Scope) -> Response:
-        first_segment = next(iter(PurePath(path).parts), "")
-        if first_segment == "api":
-            raise HTTPException(status_code=404)
         try:
             return await super().get_response(path, scope)
         except HTTPException as exc:
+            first_segment = next(iter(PurePath(path).parts), "")
             if exc.status_code != 404 or first_segment == "assets":
                 raise
         return await super().get_response("index.html", scope)
 
 
+class FrontendMount(Mount):
+    """Фронтенд на `/`, который не забирает пути `/api` (ADR 0001).
+
+    Под `/api` отвечает только роутер API. Иначе `/` совпал бы с любым путём целиком,
+    и роутер не дошёл бы до своего 405 для пути API с другим методом.
+    """
+
+    def matches(self, scope: Scope) -> tuple[Match, Scope]:
+        path = scope.get("path", "")
+        if path == "/api" or path.startswith("/api/"):
+            return Match.NONE, {}
+        return super().matches(scope)
+
+
 def create_app(frontend_dist: Path | None) -> FastAPI:
     """Приложение с API и, если папка сборки есть, с фронтендом (ADR 0001)."""
     app = FastAPI(title="Call Booking API")
+    install_error_handlers(app)
     # Своё пустое хранилище у каждого приложения, а значит и у каждого теста (ADR 0003).
     app.state.storage = Storage()
-    # API регистрируется раньше статики, чтобы `/api/...` всегда доставался ему.
+    # Пути `/api` статика не забирает (`FrontendMount`), остальные пути страниц — её.
     app.include_router(api)
     if frontend_dist is not None and frontend_dist.is_dir():
-        app.mount("/", SpaStaticFiles(directory=frontend_dist), name="frontend")
+        app.router.routes.append(
+            FrontendMount("/", app=SpaStaticFiles(directory=frontend_dist), name="frontend")
+        )
     return app
 
 

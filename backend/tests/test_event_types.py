@@ -1,11 +1,7 @@
-from fastapi.testclient import TestClient
-
-from app.main import create_app
+from tests.contract import ContractClient
 
 
-def test_list_event_types_is_empty_on_start() -> None:
-    client = TestClient(create_app(None))
-
+def test_list_event_types_is_empty_on_start(client: ContractClient) -> None:
     response = client.get("/api/event-types")
 
     assert response.status_code == 200
