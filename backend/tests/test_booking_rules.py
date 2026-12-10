@@ -7,9 +7,9 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from app.booking_rules import booking_window, free_starts, window_days
+from app.booking_rules import booking_start_error, booking_window, free_starts, window_days
 from app.generated.models import ErrorCode
-from app.owner_time import day_starts
+from app.owner_time import day_starts, owner_day_bounds
 from tests.clock import REFERENCE_NOW
 
 pytestmark = pytest.mark.usefixtures("process_time_zone")
@@ -88,3 +88,48 @@ def test_today_has_no_free_starts_when_its_last_start_is_now() -> None:
 
     assert days[0] == (TODAY, False)
     assert days[1] == (date(2026, 12, 11), True)
+
+
+# Проверка старта бронирования: порядок из docs/product-rules.md, «Ошибки API».
+
+
+@pytest.mark.parametrize(
+    ("start", "result"),
+    [
+        ("2026-12-09T07:07:00Z", ErrorCode.outside_booking_window),  # вчера 10:07
+        ("2026-12-10T05:00:00Z", ErrorCode.start_in_past),  # сегодня 08:00
+        ("2026-12-10T09:00:00Z", ErrorCode.start_in_past),  # ровно now
+        ("2026-12-10T09:07:00Z", ErrorCode.start_off_grid),  # сегодня 12:07
+        ("2026-12-10T09:15:00Z", None),  # сегодня 12:15
+        ("2026-12-12T07:00:00Z", ErrorCode.outside_working_hours),  # суббота 10:00
+        ("2026-12-11T14:15:00Z", ErrorCode.outside_working_hours),  # пятница 17:15
+        ("2026-12-23T14:00:00Z", None),  # последний день окна, 17:00
+        ("2026-12-24T06:00:00Z", ErrorCode.outside_booking_window),
+    ],
+)
+def test_booking_start_check_follows_rule_order(start: str, result: ErrorCode | None) -> None:
+    assert booking_start_error(at(start), 60, REFERENCE_NOW) == result
+
+
+def test_booking_start_check_rejects_moment_without_offset() -> None:
+    with pytest.raises(ValueError, match="смещения"):
+        booking_start_error(at("2026-12-11T10:00:00"), 60, REFERENCE_NOW)
+
+
+@pytest.mark.parametrize("duration_minutes", [15, 30, 60, 240])
+def test_booking_start_check_passes_exactly_the_free_starts(duration_minutes: int) -> None:
+    for day in booking_window(REFERENCE_NOW):
+        free = free_starts(day, duration_minutes, REFERENCE_NOW)
+        assert isinstance(free, list)
+        day_start, day_end = owner_day_bounds(day)
+        moments: list[datetime] = []
+        moment = day_start
+        while moment < day_end:
+            moments.append(moment)
+            moment += timedelta(minutes=15)
+
+        passed = [
+            m for m in moments if booking_start_error(m, duration_minutes, REFERENCE_NOW) is None
+        ]
+
+        assert passed == free, day

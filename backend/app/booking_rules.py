@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from typing import Final, Literal, NamedTuple
 
 from app.generated.models import ErrorCode
-from app.owner_time import day_starts, owner_day_of
+from app.owner_time import day_starts, grid_and_hours_error, owner_day_of, to_utc
 
 BOOKING_WINDOW_DAYS: Final = 14
 """Длина окна записи в календарных днях, считая сегодняшний."""
@@ -39,6 +39,22 @@ def free_starts(
     if day not in booking_window(now):
         return ErrorCode.outside_booking_window
     return _future_starts(day, duration_minutes, now)
+
+
+def booking_start_error(start: datetime, duration_minutes: int, now: datetime) -> ErrorCode | None:
+    """Старт бронирования → первая нарушенная причина или `None`, если старт допустим.
+
+    Порядок — из docs/product-rules.md, «Ошибки API»: день старта вне окна записи
+    (`outside_booking_window`) → старт прошёл, `start <= now` (`start_in_past`) → сетка
+    и рабочие часы из модуля времени владельца. Бронирования проверка не смотрит:
+    `slot_taken` решает хранилище. Момент без смещения — `ValueError`.
+    """
+    start = to_utc(start)
+    if owner_day_of(start) not in booking_window(now):
+        return ErrorCode.outside_booking_window
+    if start <= now:
+        return ErrorCode.start_in_past
+    return grid_and_hours_error(start, duration_minutes)
 
 
 def window_days(duration_minutes: int, now: datetime) -> list[WindowDay]:
