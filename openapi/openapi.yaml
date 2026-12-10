@@ -30,6 +30,26 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       tags:
         - guest
+  /api/profile:
+    get:
+      operationId: Profile_get
+      description: Профиль владельца, только чтение. См. docs/product-rules.md, «Владелец и роли».
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerProfile'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - guest
 components:
   schemas:
     ApiError:
@@ -102,6 +122,19 @@ components:
           type: string
           description: Текст для разработчика.
       description: Нарушение схемы в одном поле запроса. См. docs/product-rules.md, «Ошибки API».
+    OwnerProfile:
+      type: object
+      required:
+        - name
+        - timeZone
+      properties:
+        name:
+          type: string
+          description: Имя владельца в именительном падеже, его показывает шапка гостя.
+        timeZone:
+          type: string
+          description: Пояс владельца, IANA-имя. См. docs/product-rules.md, «Время и часовой пояс».
+      description: 'Профиль владельца: имя и пояс. См. docs/product-rules.md, «Владелец и роли».'
 servers:
   - url: /
     description: Тот же хост, что и фронтенд

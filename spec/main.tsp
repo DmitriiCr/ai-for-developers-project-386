@@ -10,6 +10,15 @@ using Http;
 @server("/", "Тот же хост, что и фронтенд")
 namespace CallBooking;
 
+/** Профиль владельца: имя и пояс. См. docs/product-rules.md, «Владелец и роли». */
+model OwnerProfile {
+  /** Имя владельца в именительном падеже, его показывает шапка гостя. */
+  name: string;
+
+  /** Пояс владельца, IANA-имя. См. docs/product-rules.md, «Время и часовой пояс». */
+  timeZone: string;
+}
+
 /** Тип встречи, который создаёт владелец. См. docs/product-rules.md, «Каталог типов встреч». */
 model EventType {
   /** Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Хранение данных». */
@@ -61,6 +70,13 @@ model ApiError {
 
   /** Нарушения схемы, только у `validation_error`. */
   fields?: FieldError[];
+}
+
+@route("/api/profile")
+@tag("guest")
+interface Profile {
+  /** Профиль владельца, только чтение. См. docs/product-rules.md, «Владелец и роли». */
+  @get get(): OwnerProfile | ApiError;
 }
 
 @route("/api/event-types")

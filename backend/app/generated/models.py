@@ -45,6 +45,18 @@ class FieldError(BaseModel):
     message: Annotated[str, Field(description="Текст для разработчика.")]
 
 
+class OwnerProfile(BaseModel):
+    name: Annotated[
+        str, Field(description="Имя владельца в именительном падеже, его показывает шапка гостя.")
+    ]
+    timeZone: Annotated[
+        str,
+        Field(
+            description="Пояс владельца, IANA-имя. См. docs/product-rules.md, «Время и часовой пояс»."
+        ),
+    ]
+
+
 class ApiError(BaseModel):
     code: Annotated[ErrorCode, Field(description="Код ошибки, по нему интерфейс выбирает текст.")]
     message: Annotated[

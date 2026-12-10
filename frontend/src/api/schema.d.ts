@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Профиль владельца, только чтение. См. docs/product-rules.md, «Владелец и роли». */
+        get: operations["Profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -60,6 +77,13 @@ export interface components {
             /** @description Текст для разработчика. */
             message: string;
         };
+        /** @description Профиль владельца: имя и пояс. См. docs/product-rules.md, «Владелец и роли». */
+        OwnerProfile: {
+            /** @description Имя владельца в именительном падеже, его показывает шапка гостя. */
+            name: string;
+            /** @description Пояс владельца, IANA-имя. См. docs/product-rules.md, «Время и часовой пояс». */
+            timeZone: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -85,6 +109,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventType"][];
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerProfile"];
                 };
             };
             /** @description An unexpected error response. */
