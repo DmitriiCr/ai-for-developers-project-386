@@ -4,8 +4,10 @@ from itertools import pairwise
 
 import pytest
 
+from app.generated.models import ErrorCode
 from app.owner_time import (
     day_starts,
+    grid_and_hours_error,
     owner_day_bounds,
     owner_day_of,
     owner_local_to_utc,
@@ -103,3 +105,99 @@ def test_monday_and_friday_are_full_working_days(day: date) -> None:
 @pytest.mark.parametrize("duration_minutes", [15, 60, 240])
 def test_weekend_has_no_starts(day: date, duration_minutes: int) -> None:
     assert day_starts(day, duration_minutes) == []
+
+
+# Проверка сетки и рабочих часов: docs/product-rules.md, «Рабочие часы, шаг сетки и длительность».
+# Причины проверяются в порядке из «Ошибки API»: `start_off_grid` → `outside_working_hours`.
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        "2026-12-08T07:07:00Z",  # 10:07
+        "2026-12-08T07:15:30Z",  # 10:15:30
+        "2026-12-08T07:15:00.500Z",  # 10:15:00.500
+        "2026-12-12T07:07:00Z",  # 10:07 в субботу: сетка проверяется раньше рабочего дня
+    ],
+)
+def test_start_off_grid_is_rejected(start: str) -> None:
+    assert grid_and_hours_error(datetime.fromisoformat(start), 60) == ErrorCode.start_off_grid
+
+
+@pytest.mark.parametrize(
+    ("start", "duration_minutes"),
+    [
+        ("2026-12-12T07:00:00Z", 60),  # суббота 10:00
+        ("2026-12-08T05:45:00Z", 60),  # 08:45
+        ("2026-12-08T14:15:00Z", 60),  # 17:15 на 60 минут кончается в 18:15
+        ("2026-12-08T15:00:00Z", 15),  # 18:00
+    ],
+)
+def test_start_outside_working_hours_is_rejected(start: str, duration_minutes: int) -> None:
+    assert (
+        grid_and_hours_error(datetime.fromisoformat(start), duration_minutes)
+        == ErrorCode.outside_working_hours
+    )
+
+
+@pytest.mark.parametrize(
+    ("start", "duration_minutes"),
+    [
+        ("2026-12-08T07:00:00.000Z", 60),  # 10:00
+        ("2026-12-08T06:00:00Z", 60),  # 09:00
+        ("2026-12-08T14:00:00Z", 60),  # 17:00 на 60 минут кончается ровно в 18:00
+        ("2026-12-08T14:30:00Z", 30),  # 17:30 на 30 минут
+    ],
+)
+def test_start_on_grid_inside_working_hours_passes(start: str, duration_minutes: int) -> None:
+    assert grid_and_hours_error(datetime.fromisoformat(start), duration_minutes) is None
+
+
+@pytest.mark.parametrize(
+    ("moments", "result"),
+    [
+        (["2026-12-08T10:00:00+03:00", "2026-12-08T07:00:00Z", "2026-12-08T02:00:00-05:00"], None),
+        (
+            ["2026-12-08T08:00:00+03:00", "2026-12-08T05:00:00Z", "2026-12-08T00:00:00-05:00"],
+            ErrorCode.outside_working_hours,
+        ),
+        (
+            ["2026-12-08T10:07:00+03:00", "2026-12-08T07:07:00Z", "2026-12-08T02:07:00-05:00"],
+            ErrorCode.start_off_grid,
+        ),
+    ],
+)
+def test_grid_and_hours_check_does_not_depend_on_offset(
+    moments: list[str], result: ErrorCode | None
+) -> None:
+    assert [grid_and_hours_error(datetime.fromisoformat(m), 60) for m in moments] == [result] * 3
+
+
+def test_grid_and_hours_check_rejects_moment_without_offset() -> None:
+    with pytest.raises(ValueError, match="смещения"):
+        grid_and_hours_error(datetime.fromisoformat("2026-12-08T10:00:00"), 60)
+
+
+@pytest.mark.parametrize("duration_minutes", [15, 30, 60, 240])
+def test_grid_and_hours_check_passes_exactly_the_starts_of_their_day(
+    duration_minutes: int,
+) -> None:
+    # Все моменты 15-минутной сетки UTC с понедельника 2026-12-07 по воскресенье 2026-12-13
+    # по поясу владельца.
+    week_start, _ = owner_day_bounds(date(2026, 12, 7))
+    _, week_end = owner_day_bounds(date(2026, 12, 13))
+    moments: list[datetime] = []
+    moment = week_start
+    while moment < week_end:
+        moments.append(moment)
+        moment += timedelta(minutes=15)
+
+    passed = [m for m in moments if grid_and_hours_error(m, duration_minutes) is None]
+
+    listed = [
+        start
+        for offset in range(7)
+        for start in day_starts(date(2026, 12, 7) + timedelta(days=offset), duration_minutes)
+    ]
+    assert passed == listed
+    assert len(listed) > 0

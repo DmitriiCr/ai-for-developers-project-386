@@ -9,8 +9,10 @@
 """
 
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Final
+from typing import Final, Literal
 from zoneinfo import ZoneInfo
+
+from app.generated.models import ErrorCode
 
 OWNER_TIME_ZONE_NAME: Final = "Europe/Moscow"
 OWNER_TIME_ZONE: Final = ZoneInfo(OWNER_TIME_ZONE_NAME)
@@ -70,3 +72,29 @@ def day_starts(day: date, duration_minutes: int) -> list[datetime]:
         starts.append(start)
         start += GRID_STEP
     return starts
+
+
+def grid_and_hours_error(
+    start: datetime, duration_minutes: int
+) -> Literal[ErrorCode.start_off_grid, ErrorCode.outside_working_hours] | None:
+    """Старт и длительность → первая нарушенная причина или `None`, если старт допустим.
+
+    Порядок причин — из docs/product-rules.md, «Ошибки API»: сначала сетка (время по
+    поясу владельца кратно шагу от полуночи, секунды и доли секунды нулевые), затем
+    рабочий день и рабочие часы для слота `[старт, старт + длительность)`. Проверка
+    принимает ровно старты из `day_starts` их календарного дня. Момент без смещения —
+    `ValueError`.
+    """
+    start = to_utc(start)
+    day = owner_day_of(start)
+    midnight, _ = owner_day_bounds(day)
+    # Остаток от деления на шаг включает секунды и микросекунды.
+    if (start - midnight) % GRID_STEP:
+        return ErrorCode.start_off_grid
+    if (
+        day.weekday() not in WORKING_WEEKDAYS
+        or start < owner_local_to_utc(day, WORKING_HOURS_START)
+        or start + timedelta(minutes=duration_minutes) > owner_local_to_utc(day, WORKING_HOURS_END)
+    ):
+        return ErrorCode.outside_working_hours
+    return None
