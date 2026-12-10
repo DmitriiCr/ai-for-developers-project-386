@@ -97,3 +97,41 @@ interface EventTypes {
   /** Типы встреч владельца в порядке создания. См. docs/product-rules.md, «Каталог типов встреч». */
   @get list(): EventType[] | ApiError;
 }
+
+/** Ответ 201: ресурс создан, в теле — он сам. */
+model Created<T> {
+  @statusCode _: 201;
+  @body body: T;
+}
+
+/** Ошибка 409: запрос противоречит уже сохранённым данным. См. docs/product-rules.md, «Ошибки API». */
+@error
+model ConflictError {
+  @statusCode _: 409;
+  @body body: ApiError;
+}
+
+/** Ошибка 422: данные не проходят схему или правило продукта. См. docs/product-rules.md, «Ошибки API». */
+@error
+model UnprocessableError {
+  @statusCode _: 422;
+  @body body: ApiError;
+}
+
+/** Операции владельца. См. docs/product-rules.md, «Владелец и роли». */
+@route("/api/owner")
+@tag("owner")
+namespace Owner {
+  @route("/event-types")
+  interface OwnerEventTypes {
+    /**
+     * Создать тип встречи: 409 `event_type_id_taken`, 422 `validation_error`. См. docs/product-rules.md, «Типы встреч владельца».
+     * @param eventType Новый тип встречи, его идентификатор задаёт владелец.
+     */
+    @post create(@body eventType: EventType):
+      | Created<EventType>
+      | ConflictError
+      | UnprocessableError
+      | ApiError;
+  }
+}
