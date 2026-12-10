@@ -96,12 +96,29 @@ interface Profile {
 interface EventTypes {
   /** Типы встреч владельца в порядке создания. См. docs/product-rules.md, «Каталог типов встреч». */
   @get list(): EventType[] | ApiError;
+
+  /**
+   * Тип встречи по идентификатору для Страницы типа встречи: 404 `not_found`, 422 `validation_error`. См. docs/product-rules.md, «Страница типа встречи».
+   * @param eventTypeId Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».
+   */
+  @get get(@path eventTypeId: EventType.id):
+    | EventType
+    | NotFoundError
+    | UnprocessableError
+    | ApiError;
 }
 
 /** Ответ 201: ресурс создан, в теле — он сам. */
 model Created<T> {
   @statusCode _: 201;
   @body body: T;
+}
+
+/** Ошибка 404: сущности с идентификатором из пути нет. См. docs/product-rules.md, «Ошибки API». */
+@error
+model NotFoundError {
+  @statusCode _: 404;
+  @body body: ApiError;
 }
 
 /** Ошибка 409: запрос противоречит уже сохранённым данным. См. docs/product-rules.md, «Ошибки API». */
