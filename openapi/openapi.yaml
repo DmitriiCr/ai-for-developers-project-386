@@ -96,19 +96,28 @@ components:
       properties:
         id:
           type: string
-          description: Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Хранение данных».
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          description: Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Типы встреч владельца».
         title:
           type: string
-          description: Название, которое гость видит в Каталоге типов встреч.
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+          description: Название, которое гость видит в Каталоге типов встреч; не из одних пробелов. См. docs/product-rules.md, «Типы встреч владельца».
         description:
           type: string
-          description: Описание для гостя.
+          maxLength: 1000
+          description: Описание для гостя, может быть пустым. См. docs/product-rules.md, «Типы встреч владельца».
         durationMinutes:
           type: integer
           format: int32
           minimum: 15
+          maximum: 240
+          multipleOf: 15
           description: Длительность в минутах. См. docs/product-rules.md, «Рабочие часы, шаг сетки и длительность».
-      description: Тип встречи, который создаёт владелец. См. docs/product-rules.md, «Каталог типов встреч».
+      description: Тип встречи, который создаёт владелец. См. docs/product-rules.md, «Типы встреч владельца».
     FieldError:
       type: object
       required:

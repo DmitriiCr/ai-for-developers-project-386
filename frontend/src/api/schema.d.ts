@@ -56,13 +56,13 @@ export interface components {
          * @enum {string}
          */
         ErrorCode: "validation_error" | "event_type_not_found" | "outside_booking_window" | "start_in_past" | "start_off_grid" | "outside_working_hours" | "slot_taken" | "event_type_id_taken" | "not_found" | "method_not_allowed" | "internal_error";
-        /** @description Тип встречи, который создаёт владелец. См. docs/product-rules.md, «Каталог типов встреч». */
+        /** @description Тип встречи, который создаёт владелец. См. docs/product-rules.md, «Типы встреч владельца». */
         EventType: {
-            /** @description Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Хранение данных». */
+            /** @description Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Типы встреч владельца». */
             id: string;
-            /** @description Название, которое гость видит в Каталоге типов встреч. */
+            /** @description Название, которое гость видит в Каталоге типов встреч; не из одних пробелов. См. docs/product-rules.md, «Типы встреч владельца». */
             title: string;
-            /** @description Описание для гостя. */
+            /** @description Описание для гостя, может быть пустым. См. docs/product-rules.md, «Типы встреч владельца». */
             description: string;
             /**
              * Format: int32

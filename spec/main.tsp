@@ -1,6 +1,9 @@
 import "@typespec/http";
+// Только ради `@multipleOf`: эмиттер JSON Schema не включён, openapi3 берёт декоратор отсюда.
+import "@typespec/json-schema";
 
 using Http;
+using JsonSchema;
 
 /**
  * Календарь звонков: владелец публикует типы встреч, гость записывается на слот.
@@ -19,19 +22,28 @@ model OwnerProfile {
   timeZone: string;
 }
 
-/** Тип встречи, который создаёт владелец. См. docs/product-rules.md, «Каталог типов встреч». */
+/** Тип встречи, который создаёт владелец. См. docs/product-rules.md, «Типы встреч владельца». */
 model EventType {
-  /** Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Хранение данных». */
+  /** Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Типы встреч владельца». */
+  @minLength(1)
+  @maxLength(64)
+  @pattern("^[a-z0-9]+(-[a-z0-9]+)*$")
   id: string;
 
-  /** Название, которое гость видит в Каталоге типов встреч. */
+  /** Название, которое гость видит в Каталоге типов встреч; не из одних пробелов. См. docs/product-rules.md, «Типы встреч владельца». */
+  @minLength(1)
+  @maxLength(100)
+  @pattern("\\S")
   title: string;
 
-  /** Описание для гостя. */
+  /** Описание для гостя, может быть пустым. См. docs/product-rules.md, «Типы встреч владельца». */
+  @maxLength(1000)
   description: string;
 
   /** Длительность в минутах. См. docs/product-rules.md, «Рабочие часы, шаг сетки и длительность». */
   @minValue(15)
+  @maxValue(240)
+  @multipleOf(15)
   durationMinutes: int32;
 }
 

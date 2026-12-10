@@ -24,18 +24,35 @@ class EventType(BaseModel):
     id: Annotated[
         str,
         Field(
-            description="Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Хранение данных»."
+            description="Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Типы встреч владельца».",
+            max_length=64,
+            min_length=1,
+            pattern="^[a-z0-9]+(-[a-z0-9]+)*$",
         ),
     ]
     title: Annotated[
-        str, Field(description="Название, которое гость видит в Каталоге типов встреч.")
+        str,
+        Field(
+            description="Название, которое гость видит в Каталоге типов встреч; не из одних пробелов. См. docs/product-rules.md, «Типы встреч владельца».",
+            max_length=100,
+            min_length=1,
+            pattern="\\S",
+        ),
     ]
-    description: Annotated[str, Field(description="Описание для гостя.")]
+    description: Annotated[
+        str,
+        Field(
+            description="Описание для гостя, может быть пустым. См. docs/product-rules.md, «Типы встреч владельца».",
+            max_length=1000,
+        ),
+    ]
     durationMinutes: Annotated[
         int,
         Field(
             description="Длительность в минутах. См. docs/product-rules.md, «Рабочие часы, шаг сетки и длительность».",
             ge=15,
+            le=240,
+            multiple_of=15,
         ),
     ]
 
