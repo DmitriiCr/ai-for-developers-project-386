@@ -4,7 +4,7 @@
 import { createContext, useContext } from 'react'
 import type { components } from './api/schema'
 
-export type OwnerProfile = components['schemas']['OwnerProfile']
+type OwnerProfile = components['schemas']['OwnerProfile']
 
 /**
  * Состояние профиля. `failed` — профиль не загрузился: Главная работает без имени,
