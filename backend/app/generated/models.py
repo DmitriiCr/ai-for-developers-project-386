@@ -1,8 +1,23 @@
 # Code generated from openapi/openapi.yaml by mise run generate. DO NOT EDIT.
 
+from enum import StrEnum
 from typing import Annotated
 
 from pydantic import BaseModel, Field
+
+
+class ErrorCode(StrEnum):
+    validation_error = "validation_error"
+    event_type_not_found = "event_type_not_found"
+    outside_booking_window = "outside_booking_window"
+    start_in_past = "start_in_past"
+    start_off_grid = "start_off_grid"
+    outside_working_hours = "outside_working_hours"
+    slot_taken = "slot_taken"
+    event_type_id_taken = "event_type_id_taken"
+    not_found = "not_found"
+    method_not_allowed = "method_not_allowed"
+    internal_error = "internal_error"
 
 
 class EventType(BaseModel):
@@ -23,3 +38,18 @@ class EventType(BaseModel):
             ge=15,
         ),
     ]
+
+
+class FieldError(BaseModel):
+    field: Annotated[str, Field(description="Имя поля или параметра запроса.")]
+    message: Annotated[str, Field(description="Текст для разработчика.")]
+
+
+class ApiError(BaseModel):
+    code: Annotated[ErrorCode, Field(description="Код ошибки, по нему интерфейс выбирает текст.")]
+    message: Annotated[
+        str, Field(description="Текст для разработчика, интерфейс его не показывает.")
+    ]
+    fields: Annotated[
+        list[FieldError] | None, Field(description="Нарушения схемы, только у `validation_error`.")
+    ] = None

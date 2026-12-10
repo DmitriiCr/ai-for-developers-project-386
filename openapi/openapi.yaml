@@ -22,10 +22,50 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/EventType'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
       tags:
         - guest
 components:
   schemas:
+    ApiError:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          allOf:
+            - $ref: '#/components/schemas/ErrorCode'
+          description: Код ошибки, по нему интерфейс выбирает текст.
+        message:
+          type: string
+          description: Текст для разработчика, интерфейс его не показывает.
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Нарушения схемы, только у `validation_error`.
+      description: Тело любой ошибки API. См. docs/product-rules.md, «Ошибки API».
+    ErrorCode:
+      type: string
+      enum:
+        - validation_error
+        - event_type_not_found
+        - outside_booking_window
+        - start_in_past
+        - start_off_grid
+        - outside_working_hours
+        - slot_taken
+        - event_type_id_taken
+        - not_found
+        - method_not_allowed
+        - internal_error
+      description: Код ошибки API. Статус и условия каждого кода — в docs/product-rules.md, «Ошибки API».
     EventType:
       type: object
       required:
@@ -49,6 +89,19 @@ components:
           minimum: 15
           description: Длительность в минутах. См. docs/product-rules.md, «Рабочие часы, шаг сетки и длительность».
       description: Тип встречи, который создаёт владелец. См. docs/product-rules.md, «Каталог типов встреч».
+    FieldError:
+      type: object
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+          description: Имя поля или параметра запроса.
+        message:
+          type: string
+          description: Текст для разработчика.
+      description: Нарушение схемы в одном поле запроса. См. docs/product-rules.md, «Ошибки API».
 servers:
   - url: /
     description: Тот же хост, что и фронтенд

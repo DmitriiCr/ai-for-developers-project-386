@@ -25,6 +25,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Тело любой ошибки API. См. docs/product-rules.md, «Ошибки API». */
+        ApiError: {
+            /** @description Код ошибки, по нему интерфейс выбирает текст. */
+            code: components["schemas"]["ErrorCode"];
+            /** @description Текст для разработчика, интерфейс его не показывает. */
+            message: string;
+            /** @description Нарушения схемы, только у `validation_error`. */
+            fields?: components["schemas"]["FieldError"][];
+        };
+        /**
+         * @description Код ошибки API. Статус и условия каждого кода — в docs/product-rules.md, «Ошибки API».
+         * @enum {string}
+         */
+        ErrorCode: "validation_error" | "event_type_not_found" | "outside_booking_window" | "start_in_past" | "start_off_grid" | "outside_working_hours" | "slot_taken" | "event_type_id_taken" | "not_found" | "method_not_allowed" | "internal_error";
         /** @description Тип встречи, который создаёт владелец. См. docs/product-rules.md, «Каталог типов встреч». */
         EventType: {
             /** @description Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Хранение данных». */
@@ -38,6 +52,13 @@ export interface components {
              * @description Длительность в минутах. См. docs/product-rules.md, «Рабочие часы, шаг сетки и длительность».
              */
             durationMinutes: number;
+        };
+        /** @description Нарушение схемы в одном поле запроса. См. docs/product-rules.md, «Ошибки API». */
+        FieldError: {
+            /** @description Имя поля или параметра запроса. */
+            field: string;
+            /** @description Текст для разработчика. */
+            message: string;
         };
     };
     responses: never;
@@ -64,6 +85,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventType"][];
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

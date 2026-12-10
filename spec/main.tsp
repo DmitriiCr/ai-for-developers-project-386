@@ -26,9 +26,46 @@ model EventType {
   durationMinutes: int32;
 }
 
+/** Код ошибки API. Статус и условия каждого кода — в docs/product-rules.md, «Ошибки API». */
+enum ErrorCode {
+  validation_error,
+  event_type_not_found,
+  outside_booking_window,
+  start_in_past,
+  start_off_grid,
+  outside_working_hours,
+  slot_taken,
+  event_type_id_taken,
+  not_found,
+  method_not_allowed,
+  internal_error,
+}
+
+/** Нарушение схемы в одном поле запроса. См. docs/product-rules.md, «Ошибки API». */
+model FieldError {
+  /** Имя поля или параметра запроса. */
+  field: string;
+
+  /** Текст для разработчика. */
+  message: string;
+}
+
+/** Тело любой ошибки API. См. docs/product-rules.md, «Ошибки API». */
+@error
+model ApiError {
+  /** Код ошибки, по нему интерфейс выбирает текст. */
+  code: ErrorCode;
+
+  /** Текст для разработчика, интерфейс его не показывает. */
+  message: string;
+
+  /** Нарушения схемы, только у `validation_error`. */
+  fields?: FieldError[];
+}
+
 @route("/api/event-types")
 @tag("guest")
 interface EventTypes {
   /** Типы встреч владельца в порядке создания. См. docs/product-rules.md, «Каталог типов встреч». */
-  @get list(): EventType[];
+  @get list(): EventType[] | ApiError;
 }
