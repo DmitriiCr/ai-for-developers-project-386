@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,9 @@ import type { components } from './api/schema'
 import { routes } from './routes'
 
 type EventType = components['schemas']['EventType']
+type OwnerProfile = components['schemas']['OwnerProfile']
+
+const PROFILE: OwnerProfile = { name: 'Дмитрий', timeZone: 'Europe/Moscow' }
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -20,17 +23,37 @@ function stubApi(respond: (path: string) => Response) {
   return fetchMock
 }
 
-function eventTypesResponse(eventTypes: EventType[]) {
+// Ответы API по умолчанию: профиль владельца и список типов встреч.
+function apiResponses({
+  eventTypes = [],
+  profile = () => Response.json(PROFILE),
+}: {
+  eventTypes?: EventType[]
+  profile?: () => Response
+} = {}) {
   return (path: string) => {
-    if (path === '/api/event-types') {
-      return Response.json(eventTypes)
+    switch (path) {
+      case '/api/profile':
+        return profile()
+      case '/api/event-types':
+        return Response.json(eventTypes)
+      default:
+        throw new Error(`Неожиданный запрос ${path}`)
     }
-    throw new Error(`Неожиданный запрос ${path}`)
   }
 }
 
+// Даёт обработать ответы, которые уже пришли: для проверок, что на экране чего-то нет.
+async function settleRequests() {
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+}
+
+function requestsTo(fetchMock: ReturnType<typeof stubApi>, path: string) {
+  return fetchMock.mock.calls.filter(([request]) => new URL(request.url).pathname === path)
+}
+
 beforeEach(() => {
-  stubApi(eventTypesResponse([]))
+  stubApi(apiResponses())
 })
 
 afterEach(() => {
@@ -61,6 +84,54 @@ describe('Главная', () => {
   })
 })
 
+describe('Шапка гостя', () => {
+  it('показывает имя владельца на Главной и в каталоге, а профиль запрашивается один раз', async () => {
+    const fetchMock = stubApi(apiResponses())
+    const user = userEvent.setup()
+    renderAt('/')
+
+    expect(await screen.findByText('Дмитрий · запись на звонок')).toBeDefined()
+
+    await user.click(screen.getByRole('link', { name: 'Записаться' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Каталог типов встреч' })).toBeDefined()
+    expect(screen.getByText('Дмитрий · запись на звонок')).toBeDefined()
+    expect(requestsTo(fetchMock, '/api/profile')).toHaveLength(1)
+  })
+})
+
+describe('Главная без профиля', () => {
+  it.each([
+    [
+      'сервер ответил ошибкой',
+      () =>
+        Response.json({ code: 'internal_error', message: 'Внутренняя ошибка' }, { status: 500 }),
+    ],
+    [
+      'сеть не ответила',
+      () => {
+        throw new TypeError('Failed to fetch')
+      },
+    ],
+  ])('работает без имени и без сообщения об ошибке, если %s', async (_reason, profile) => {
+    const fetchMock = stubApi(apiResponses({ profile }))
+    renderAt('/')
+
+    // Текст и переход в каталог видны сразу, не дожидаясь профиля.
+    expect(screen.getByRole('heading', { level: 1, name: 'Календарь звонков' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Записаться' }).getAttribute('href')).toBe('/book')
+
+    await waitFor(() => expect(requestsTo(fetchMock, '/api/profile')).toHaveLength(1))
+    await settleRequests()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Календарь звонков' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Записаться' })).toBeDefined()
+    expect(screen.queryByText(/Дмитрий/)).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText('Что-то пошло не так. Попробуйте ещё раз')).toBeNull()
+  })
+})
+
 describe('Каталог типов встреч', () => {
   it('открывается по прямой ссылке /book', () => {
     renderAt('/book')
@@ -71,15 +142,17 @@ describe('Каталог типов встреч', () => {
 
   it('показывает название, описание и длительность каждого типа встречи', async () => {
     const fetchMock = stubApi(
-      eventTypesResponse([
-        {
-          id: 'consultation',
-          title: 'Консультация',
-          description: 'Разберём ваш вопрос',
-          durationMinutes: 30,
-        },
-        { id: 'review', title: 'Разбор проекта', description: '', durationMinutes: 60 },
-      ]),
+      apiResponses({
+        eventTypes: [
+          {
+            id: 'consultation',
+            title: 'Консультация',
+            description: 'Разберём ваш вопрос',
+            durationMinutes: 30,
+          },
+          { id: 'review', title: 'Разбор проекта', description: '', durationMinutes: 60 },
+        ],
+      }),
     )
     renderAt('/book')
 
@@ -92,7 +165,7 @@ describe('Каталог типов встреч', () => {
     )
     expect(screen.getByText('60 минут')).toBeDefined()
     expect(screen.queryByText('Владелец пока не добавил типы встреч')).toBeNull()
-    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(requestsTo(fetchMock, '/api/event-types')).toHaveLength(1)
   })
 
   it('без типов встреч говорит, что владелец их ещё не добавил', async () => {
