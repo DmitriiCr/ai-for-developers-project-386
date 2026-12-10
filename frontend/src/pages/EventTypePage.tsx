@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { api } from '../api/client'
+import type { components } from '../api/schema'
+import { errorText, GENERIC_ERROR_TEXT } from '../error-text'
+
+type EventType = components['schemas']['EventType']
+
+type EventTypeState =
+  | { status: 'loading' }
+  | { status: 'notFound' }
+  | { status: 'failed'; text: string }
+  | { status: 'loaded'; eventType: EventType }
+
+// Страница типа встречи `/book/:eventTypeId`: docs/product-rules.md, «Страница типа встречи».
+export function EventTypePage() {
+  const { eventTypeId = '' } = useParams()
+
+  return (
+    <main>
+      {/* Новый id — новое состояние: прежний тип встречи не остаётся на экране. */}
+      <EventTypeContent key={eventTypeId} eventTypeId={eventTypeId} />
+      <Link to="/book">В каталог типов встреч</Link>
+    </main>
+  )
+}
+
+function useEventType(eventTypeId: string): EventTypeState {
+  const [state, setState] = useState<EventTypeState>({ status: 'loading' })
+
+  useEffect(() => {
+    // Ответ, пришедший после ухода со страницы, не применяется.
+    let active = true
+    api.GET('/api/event-types/{eventTypeId}', { params: { path: { eventTypeId } } }).then(
+      ({ data, error }) => {
+        if (!active) {
+          return
+        }
+        if (data !== undefined) {
+          setState({ status: 'loaded', eventType: data })
+        } else if (error.code === 'not_found' || error.code === 'validation_error') {
+          // У операции один параметр, поэтому `validation_error` — id не по формату:
+          // такого типа встречи быть не может.
+          setState({ status: 'notFound' })
+        } else {
+          setState({ status: 'failed', text: errorText(error.code) })
+        }
+      },
+      () => {
+        if (active) {
+          // Сеть не ответила: кода ошибки нет.
+          setState({ status: 'failed', text: GENERIC_ERROR_TEXT })
+        }
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [eventTypeId])
+
+  return state
+}
+
+function EventTypeContent({ eventTypeId }: { eventTypeId: string }) {
+  const state = useEventType(eventTypeId)
+  switch (state.status) {
+    case 'loading':
+      return <p>Загружаем тип встречи…</p>
+    case 'notFound':
+      return <h1>Такого типа встречи нет</h1>
+    case 'failed':
+      return <p role="alert">{state.text}</p>
+    case 'loaded':
+      return (
+        <>
+          <h1>{state.eventType.title}</h1>
+          {/* Длительность кратна 15, поэтому форма слова всегда «минут». */}
+          <p>{state.eventType.durationMinutes} минут</p>
+          {state.eventType.description !== '' && <p>{state.eventType.description}</p>}
+        </>
+      )
+  }
+}

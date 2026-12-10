@@ -25,7 +25,8 @@ function stubApi(respond: (path: string, request: Request) => Response | Promise
   return fetchMock
 }
 
-// Ответы API по умолчанию: профиль владельца и список типов встреч.
+// Ответы API по умолчанию: профиль владельца, список типов встреч и тип встречи по id
+// из того же списка (нет в списке — 404 `not_found`, как у сервера).
 function apiResponses({
   eventTypes = [],
   profile = () => Response.json(PROFILE),
@@ -39,11 +40,19 @@ function apiResponses({
         return profile()
       case '/api/event-types':
         return Response.json(eventTypes)
-      default:
-        throw new Error(`Неожиданный запрос ${path}`)
     }
+    const eventTypeId = EVENT_TYPE_PATH.exec(path)?.[1]
+    if (eventTypeId !== undefined) {
+      const eventType = eventTypes.find(({ id }) => id === decodeURIComponent(eventTypeId))
+      return eventType === undefined
+        ? Response.json({ code: 'not_found', message: 'Типа встречи нет' }, { status: 404 })
+        : Response.json(eventType)
+    }
+    throw new Error(`Неожиданный запрос ${path}`)
   }
 }
+
+const EVENT_TYPE_PATH = /^\/api\/event-types\/([^/]+)$/
 
 // Даёт обработать ответы, которые уже пришли: для проверок, что на экране чего-то нет.
 async function settleRequests() {
@@ -207,6 +216,103 @@ describe('Каталог типов встреч', () => {
     renderAt('/book')
 
     expect(await screen.findByText('Что-то пошло не так. Попробуйте ещё раз')).toBeDefined()
+  })
+})
+
+describe('Страница типа встречи', () => {
+  const CONSULTATION: EventType = {
+    id: 'consultation',
+    title: 'Консультация',
+    description: 'Разберём ваш вопрос',
+    durationMinutes: 30,
+  }
+  const REVIEW: EventType = {
+    id: 'review',
+    title: 'Разбор проекта',
+    description: 'Посмотрим код',
+    durationMinutes: 60,
+  }
+
+  it('открывается из каталога по выбранному типу встречи', async () => {
+    const fetchMock = stubApi(apiResponses({ eventTypes: [CONSULTATION, REVIEW] }))
+    const user = userEvent.setup()
+    renderAt('/book')
+
+    await user.click(await screen.findByRole('link', { name: 'Разбор проекта' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Разбор проекта' })).toBeDefined()
+    expect(screen.getByText('Посмотрим код')).toBeDefined()
+    expect(screen.getByText('60 минут')).toBeDefined()
+    expect(screen.queryByText('Консультация')).toBeNull()
+    expect(requestsTo(fetchMock, '/api/event-types/review')).toHaveLength(1)
+  })
+
+  it('открывается по прямой ссылке с шапкой гостя', async () => {
+    stubApi(apiResponses({ eventTypes: [CONSULTATION, REVIEW] }))
+    renderAt('/book/consultation')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Консультация' })).toBeDefined()
+    expect(screen.getByText('Разберём ваш вопрос')).toBeDefined()
+    expect(screen.getByText('30 минут')).toBeDefined()
+    expect(await screen.findByText('Дмитрий · запись на звонок')).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Для владельца' })).toBeDefined()
+  })
+
+  it('для неизвестного типа встречи говорит, что его нет, и ведёт в каталог', async () => {
+    stubApi(apiResponses({ eventTypes: [CONSULTATION] }))
+    const user = userEvent.setup()
+    renderAt('/book/short-call')
+
+    expect(await screen.findByText('Такого типа встречи нет')).toBeDefined()
+    expect(screen.queryByText('Что-то пошло не так. Попробуйте ещё раз')).toBeNull()
+
+    await user.click(screen.getByRole('link', { name: 'В каталог типов встреч' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Каталог типов встреч' })).toBeDefined()
+    expect(await screen.findByRole('link', { name: 'Консультация' })).toBeDefined()
+  })
+
+  it('для идентификатора не по формату говорит, что такого типа встречи нет', async () => {
+    const responses = apiResponses()
+    stubApi((path) =>
+      path === '/api/event-types/Consultation'
+        ? Response.json(
+            {
+              code: 'validation_error',
+              message: 'Запрос не соответствует схеме',
+              fields: [{ field: 'eventTypeId', message: 'Не проходит схему: pattern' }],
+            },
+            { status: 422 },
+          )
+        : responses(path),
+    )
+    renderAt('/book/Consultation')
+
+    expect(await screen.findByText('Такого типа встречи нет')).toBeDefined()
+    expect(screen.getByRole('link', { name: 'В каталог типов встреч' }).getAttribute('href')).toBe(
+      '/book',
+    )
+  })
+
+  it.each([
+    [
+      'сервер ответил ошибкой',
+      () =>
+        Response.json({ code: 'internal_error', message: 'Внутренняя ошибка' }, { status: 500 }),
+    ],
+    [
+      'сеть не ответила',
+      () => {
+        throw new TypeError('Failed to fetch')
+      },
+    ],
+  ])('показывает общий текст об ошибке, если %s', async (_reason, eventType) => {
+    const responses = apiResponses()
+    stubApi((path) => (path === '/api/event-types/consultation' ? eventType() : responses(path)))
+    renderAt('/book/consultation')
+
+    expect(await screen.findByText('Что-то пошло не так. Попробуйте ещё раз')).toBeDefined()
+    expect(screen.queryByText('Такого типа встречи нет')).toBeNull()
   })
 })
 

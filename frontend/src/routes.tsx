@@ -3,6 +3,7 @@ import { GuestLayout } from './layouts/GuestLayout'
 import { OwnerLayout } from './layouts/OwnerLayout'
 import { OwnerProfileProvider } from './OwnerProfileProvider'
 import { EventTypeCatalog } from './pages/EventTypeCatalog'
+import { EventTypePage } from './pages/EventTypePage'
 import { HomePage } from './pages/HomePage'
 import { OwnerEventTypes } from './pages/OwnerEventTypes'
 import { UpcomingBookings } from './pages/UpcomingBookings'
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/', element: <HomePage /> },
           { path: '/book', element: <EventTypeCatalog /> },
+          { path: '/book/:eventTypeId', element: <EventTypePage /> },
         ],
       },
       {
