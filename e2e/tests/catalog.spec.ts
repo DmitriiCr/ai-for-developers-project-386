@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 
 test('гость с Главной переходит в пустой Каталог типов встреч', async ({ page }) => {
   await page.goto('/')
+  await expect(page.getByText('Дмитрий · запись на звонок')).toBeVisible()
 
   await page.getByRole('link', { name: 'Записаться' }).click()
 
