@@ -5,6 +5,7 @@ from pathlib import Path, PurePath
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import Path as PathParam
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.routing import Match, Mount
@@ -61,6 +62,26 @@ def get_profile() -> OwnerProfile:
 )
 def list_event_types(storage: StorageDep) -> list[EventType]:
     return storage.list_event_types()
+
+
+# Ограничения id берутся из модели, сгенерированной из контракта, а не повторяются здесь.
+EventTypeIdPath = Annotated[
+    str, *EventType.model_fields["id"].metadata, PathParam(alias="eventTypeId")
+]
+"""Параметр пути `eventTypeId`: id не по формату — 422 `validation_error`."""
+
+
+@api.get(
+    "/event-types/{eventTypeId}",
+    operation_id="EventTypes_get",
+    tags=["guest"],
+    responses=error_responses(404, 422),
+)
+def get_event_type(event_type_id: EventTypeIdPath, storage: StorageDep) -> EventType:
+    event_type = storage.get_event_type(event_type_id)
+    if event_type is None:
+        raise ApiFailure(ErrorCode.not_found, f"Типа встречи «{event_type_id}» нет")
+    return event_type
 
 
 @api.post(

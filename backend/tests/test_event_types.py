@@ -1,10 +1,11 @@
 """Типы встреч через API: docs/product-rules.md, «Каталог типов встреч»,
-«Типы встреч владельца», «Хранение данных»."""
+«Страница типа встречи», «Типы встреч владельца», «Хранение данных»."""
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+import pytest
 from httpx2 import Response
 
 from tests.contract import ContractClient
@@ -49,6 +50,31 @@ def test_event_types_are_listed_in_creation_order(client: ContractClient) -> Non
     create(client, CONSULTATION)
 
     assert client.get("/api/event-types").json() == [REVIEW, CONSULTATION]
+
+
+def test_event_type_is_read_by_id(client: ContractClient) -> None:
+    create(client, CONSULTATION)
+    create(client, REVIEW)
+
+    response = client.get("/api/event-types/review-2")
+
+    assert response.status_code == 200
+    assert response.json() == REVIEW
+
+
+def test_unknown_event_type_id_is_not_found(client: ContractClient) -> None:
+    create(client, CONSULTATION)
+
+    assert_api_error(client.get("/api/event-types/short-call"), 404, "not_found")
+
+
+@pytest.mark.parametrize("event_type_id", ["Consultation", "short--call", "call-", "a" * 65])
+def test_event_type_id_off_format_in_path_is_validation_error(
+    client: ContractClient, event_type_id: str
+) -> None:
+    response = client.get(f"/api/event-types/{event_type_id}")
+
+    assert_api_error(response, 422, "validation_error", ["eventTypeId"])
 
 
 def test_taken_id_is_conflict_and_keeps_first_event_type(client: ContractClient) -> None:

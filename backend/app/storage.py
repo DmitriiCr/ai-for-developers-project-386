@@ -21,6 +21,11 @@ class Storage:
         with self._lock:
             return list(self._event_types.values())
 
+    def get_event_type(self, event_type_id: str) -> EventType | None:
+        """Тип встречи по id или `None`, если такого нет."""
+        with self._lock:
+            return self._event_types.get(event_type_id)
+
     def create_event_type(self, event_type: EventType) -> bool:
         """Сохранить тип встречи, если его id свободен.
 
