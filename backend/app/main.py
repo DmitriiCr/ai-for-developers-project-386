@@ -12,8 +12,9 @@ from starlette.routing import Match, Mount
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
+from app.booking_rules import window_days
 from app.errors import ApiFailure, error_responses, install_error_handlers
-from app.generated.models import ErrorCode, EventType, OwnerProfile
+from app.generated.models import BookingWindowDay, ErrorCode, EventType, OwnerProfile
 from app.owner_profile import OWNER_PROFILE
 from app.storage import Storage
 
@@ -78,6 +79,27 @@ EventTypeIdPath = Annotated[
     responses=error_responses(404, 422),
 )
 def get_event_type(event_type_id: EventTypeIdPath, storage: StorageDep) -> EventType:
+    return event_type_from_path(event_type_id, storage)
+
+
+@api.get(
+    "/event-types/{eventTypeId}/days",
+    operation_id="EventTypes_listDays",
+    tags=["guest"],
+    responses=error_responses(404, 422),
+)
+def list_booking_window_days(
+    event_type_id: EventTypeIdPath, storage: StorageDep, now: NowDep
+) -> list[BookingWindowDay]:
+    event_type = event_type_from_path(event_type_id, storage)
+    return [
+        BookingWindowDay(date=day, hasFreeSlots=has_free_slots)
+        for day, has_free_slots in window_days(event_type.durationMinutes, now)
+    ]
+
+
+def event_type_from_path(event_type_id: str, storage: Storage) -> EventType:
+    """Тип встречи по id из пути; нет такого — 404 `not_found`."""
     event_type = storage.get_event_type(event_type_id)
     if event_type is None:
         raise ApiFailure(ErrorCode.not_found, f"Типа встречи «{event_type_id}» нет")
