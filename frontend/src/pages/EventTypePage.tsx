@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
+import { BookingCalendar } from '../BookingCalendar'
 import { errorText, GENERIC_ERROR_TEXT } from '../error-text'
 
 type EventType = components['schemas']['EventType']
@@ -77,6 +78,7 @@ function EventTypeContent({ eventTypeId }: { eventTypeId: string }) {
           {/* Длительность кратна 15, поэтому форма слова всегда «минут». */}
           <p>{state.eventType.durationMinutes} минут</p>
           {state.eventType.description !== '' && <p>{state.eventType.description}</p>}
+          <BookingCalendar eventTypeId={state.eventType.id} />
         </>
       )
   }

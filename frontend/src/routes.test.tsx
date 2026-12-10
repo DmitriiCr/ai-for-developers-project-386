@@ -7,12 +7,24 @@ import { routes } from './routes'
 
 type EventType = components['schemas']['EventType']
 type OwnerProfile = components['schemas']['OwnerProfile']
+type BookingWindowDay = components['schemas']['BookingWindowDay']
 
 const PROFILE: OwnerProfile = { name: 'Дмитрий', timeZone: 'Europe/Moscow' }
+
+// Окно записи на опорный момент: с четверга 2026-12-10 по среду 2026-12-23,
+// в субботу и воскресенье свободных стартов нет.
+const WINDOW_DAYS: BookingWindowDay[] = Array.from({ length: 14 }, (_, index) => {
+  const date = `2026-12-${10 + index}`
+  return {
+    date,
+    hasFreeSlots: !['2026-12-12', '2026-12-13', '2026-12-19', '2026-12-20'].includes(date),
+  }
+})
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(<RouterProvider router={router} />)
+  return router
 }
 
 // Сеть подменяется только на границе `fetch`: клиент API и страницы настоящие.
@@ -25,14 +37,17 @@ function stubApi(respond: (path: string, request: Request) => Response | Promise
   return fetchMock
 }
 
-// Ответы API по умолчанию: профиль владельца, список типов встреч и тип встречи по id
-// из того же списка (нет в списке — 404 `not_found`, как у сервера).
+// Ответы API по умолчанию: профиль владельца, список типов встреч, тип встречи по id
+// из того же списка и дни окна записи `days` любого типа из списка
+// (типа нет в списке — 404 `not_found`, как у сервера).
 function apiResponses({
   eventTypes = [],
   profile = () => Response.json(PROFILE),
+  days = WINDOW_DAYS,
 }: {
   eventTypes?: EventType[]
   profile?: () => Response
+  days?: BookingWindowDay[]
 } = {}) {
   return (path: string) => {
     switch (path) {
@@ -41,18 +56,20 @@ function apiResponses({
       case '/api/event-types':
         return Response.json(eventTypes)
     }
-    const eventTypeId = EVENT_TYPE_PATH.exec(path)?.[1]
-    if (eventTypeId !== undefined) {
+    const match = EVENT_TYPE_PATH.exec(path)
+    if (match !== null) {
+      const [, eventTypeId, resource] = match
       const eventType = eventTypes.find(({ id }) => id === decodeURIComponent(eventTypeId))
-      return eventType === undefined
-        ? Response.json({ code: 'not_found', message: 'Типа встречи нет' }, { status: 404 })
-        : Response.json(eventType)
+      if (eventType === undefined) {
+        return Response.json({ code: 'not_found', message: 'Типа встречи нет' }, { status: 404 })
+      }
+      return Response.json(resource === undefined ? eventType : days)
     }
     throw new Error(`Неожиданный запрос ${path}`)
   }
 }
 
-const EVENT_TYPE_PATH = /^\/api\/event-types\/([^/]+)$/
+const EVENT_TYPE_PATH = /^\/api\/event-types\/([^/]+)(?:\/(days))?$/
 
 // Даёт обработать ответы, которые уже пришли: для проверок, что на экране чего-то нет.
 async function settleRequests() {
@@ -313,6 +330,126 @@ describe('Страница типа встречи', () => {
 
     expect(await screen.findByText('Что-то пошло не так. Попробуйте ещё раз')).toBeDefined()
     expect(screen.queryByText('Такого типа встречи нет')).toBeNull()
+  })
+})
+
+describe('Календарь на Странице типа встречи', () => {
+  const CONSULTATION: EventType = {
+    id: 'consultation',
+    title: 'Консультация',
+    description: '',
+    durationMinutes: 60,
+  }
+
+  function calendar() {
+    return screen.findByRole('list', { name: 'Дни окна записи' })
+  }
+
+  function day(name: string) {
+    return screen.getByRole('button', { name })
+  }
+
+  function pressedDays() {
+    return screen.queryAllByRole('button', { pressed: true }).map((button) => button.textContent)
+  }
+
+  it('показывает 14 дней окна из API, дни без свободных слотов неактивны', async () => {
+    // В пятницу свободных слотов нет: рабочий день выглядит так же, как выходной.
+    const days = WINDOW_DAYS.map((windowDay) =>
+      windowDay.date === '2026-12-11' ? { ...windowDay, hasFreeSlots: false } : windowDay,
+    )
+    const fetchMock = stubApi(apiResponses({ eventTypes: [CONSULTATION], days }))
+    renderAt('/book/consultation')
+
+    const buttons = within(await calendar()).getAllByRole('button')
+    expect(buttons).toHaveLength(14)
+    expect(buttons[0].textContent).toBe('четверг, 10 декабря')
+    expect(buttons[13].textContent).toBe('среда, 23 декабря')
+    expect(
+      buttons.filter((button) => button.hasAttribute('disabled')).map((b) => b.textContent),
+    ).toEqual([
+      'пятница, 11 декабря',
+      'суббота, 12 декабря',
+      'воскресенье, 13 декабря',
+      'суббота, 19 декабря',
+      'воскресенье, 20 декабря',
+    ])
+    expect(pressedDays()).toEqual([])
+    expect(requestsTo(fetchMock, '/api/event-types/consultation/days')).toHaveLength(1)
+  })
+
+  it('выбор дня пишет его в адрес и отмечает день выбранным', async () => {
+    stubApi(apiResponses({ eventTypes: [CONSULTATION] }))
+    const user = userEvent.setup()
+    const router = renderAt('/book/consultation')
+    await calendar()
+
+    await user.click(day('понедельник, 14 декабря'))
+
+    expect(router.state.location.pathname).toBe('/book/consultation')
+    expect(router.state.location.search).toBe('?date=2026-12-14')
+    expect(pressedDays()).toEqual(['понедельник, 14 декабря'])
+  })
+
+  it('неактивный день не выбирается', async () => {
+    stubApi(apiResponses({ eventTypes: [CONSULTATION] }))
+    const user = userEvent.setup()
+    const router = renderAt('/book/consultation?date=2026-12-14')
+    await calendar()
+
+    await user.click(day('суббота, 12 декабря'))
+
+    expect(router.state.location.search).toBe('?date=2026-12-14')
+    expect(pressedDays()).toEqual(['понедельник, 14 декабря'])
+  })
+
+  it.each([
+    ['со свободными слотами', '2026-12-15', 'вторник, 15 декабря'],
+    // Например, слоты разобрали после того, как гость скопировал ссылку.
+    ['без свободных слотов', '2026-12-12', 'суббота, 12 декабря'],
+  ])('день окна из адреса %s открывается выбранным', async (_reason, date, label) => {
+    stubApi(apiResponses({ eventTypes: [CONSULTATION] }))
+    renderAt(`/book/consultation?date=${date}`)
+    await calendar()
+
+    expect(pressedDays()).toEqual([label])
+  })
+
+  it.each([
+    ['прошедший', '2026-12-09'],
+    ['за краем окна', '2026-12-24'],
+    ['не дата', 'tomorrow'],
+  ])('день из адреса вне окна (%s) не выбран и не даёт ошибки', async (_reason, date) => {
+    stubApi(apiResponses({ eventTypes: [CONSULTATION] }))
+    renderAt(`/book/consultation?date=${date}`)
+
+    expect(within(await calendar()).getAllByRole('button')).toHaveLength(14)
+    expect(pressedDays()).toEqual([])
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it.each([
+    [
+      'сервер ответил ошибкой',
+      () =>
+        Response.json({ code: 'internal_error', message: 'Внутренняя ошибка' }, { status: 500 }),
+    ],
+    [
+      'сеть не ответила',
+      () => {
+        throw new TypeError('Failed to fetch')
+      },
+    ],
+  ])('показывает общий текст об ошибке, если дни не загрузились: %s', async (_reason, days) => {
+    const responses = apiResponses({ eventTypes: [CONSULTATION] })
+    stubApi((path) => (path === '/api/event-types/consultation/days' ? days() : responses(path)))
+    renderAt('/book/consultation')
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Что-то пошло не так. Попробуйте ещё раз',
+    )
+    expect(screen.getByRole('heading', { level: 1, name: 'Консультация' })).toBeDefined()
+    expect(screen.queryByRole('list', { name: 'Дни окна записи' })).toBeNull()
   })
 })
 
