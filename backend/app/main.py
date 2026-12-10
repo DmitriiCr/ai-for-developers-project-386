@@ -11,8 +11,8 @@ from starlette.routing import Match, Mount
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
-from app.errors import error_responses, install_error_handlers
-from app.generated.models import EventType, OwnerProfile
+from app.errors import ApiFailure, error_responses, install_error_handlers
+from app.generated.models import ErrorCode, EventType, OwnerProfile
 from app.owner_profile import OWNER_PROFILE
 from app.storage import Storage
 
@@ -61,6 +61,22 @@ def get_profile() -> OwnerProfile:
 )
 def list_event_types(storage: StorageDep) -> list[EventType]:
     return storage.list_event_types()
+
+
+@api.post(
+    "/owner/event-types",
+    operation_id="OwnerEventTypes_create",
+    tags=["owner"],
+    status_code=201,
+    responses=error_responses(409, 422),
+)
+def create_event_type(event_type: EventType, storage: StorageDep) -> EventType:
+    if not storage.create_event_type(event_type):
+        raise ApiFailure(
+            ErrorCode.event_type_id_taken,
+            f"Тип встречи с идентификатором «{event_type.id}» уже есть",
+        )
+    return event_type
 
 
 class SpaStaticFiles(StaticFiles):
