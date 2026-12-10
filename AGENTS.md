@@ -23,7 +23,7 @@
 - `mise run generate` — пересобрать всё, что генерируется из контракта.
 - `mise run test` — тесты бэкенда (pytest) и фронтенда (Vitest).
 - `mise run e2e` — только браузерные тесты: собирает фронтенд и запускает Playwright против uvicorn из `backend/tests/e2e_server.py` на свободном порту. При падении trace лежит в `e2e/test-results/`, открыть: `pnpm --filter @call-booking/e2e exec playwright show-trace <путь к trace.zip>`.
-- `mise run docker:smoke` — собрать образ, запустить с `PORT=8080` и проверить `/`, `/book`, `/api/event-types`; нужен Docker, в CI запускается отдельной задачей.
+- `mise run docker:smoke` — собрать образ, запустить с `PORT=8080` и проверить `/`, `/book`, `/api/event-types`, `/api/profile`; нужен Docker, в CI запускается отдельной задачей.
 
 Запуск для разработки, в двух терминалах:
 

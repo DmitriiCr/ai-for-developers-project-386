@@ -85,5 +85,5 @@ description = "Фронтенд для разработки: Vite на http://lo
 run = "pnpm --filter @call-booking/frontend run dev"
 
 [tasks."docker:smoke"]
-description = "Собрать образ, запустить с PORT=8080 и проверить /, /book, /api/event-types (нужен Docker)"
+description = "Собрать образ, запустить с PORT=8080 и проверить /, /book, /api/event-types, /api/profile (нужен Docker)"
 run = "bash scripts/docker-smoke.sh"
