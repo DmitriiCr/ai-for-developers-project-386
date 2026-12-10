@@ -111,6 +111,20 @@ describe('Каталог типов встреч', () => {
     expect(screen.queryByText('Владелец пока не добавил типы встреч')).toBeNull()
   })
 
+  it('при ошибке с кодом, которого нет в контракте, показывает общий текст', async () => {
+    stubApi(() => Response.json({ code: 'brand_new_code', message: 'Новый код' }, { status: 503 }))
+    renderAt('/book')
+
+    expect(await screen.findByText('Что-то пошло не так. Попробуйте ещё раз')).toBeDefined()
+  })
+
+  it('при ответе-ошибке не в формате API показывает общий текст', async () => {
+    stubApi(() => new Response('<html>Bad Gateway</html>', { status: 502 }))
+    renderAt('/book')
+
+    expect(await screen.findByText('Что-то пошло не так. Попробуйте ещё раз')).toBeDefined()
+  })
+
   it('при сетевом сбое показывает общий текст об ошибке', async () => {
     stubApi(() => {
       throw new TypeError('Failed to fetch')

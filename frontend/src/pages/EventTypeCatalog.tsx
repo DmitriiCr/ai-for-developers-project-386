@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
-import { GENERIC_ERROR_TEXT } from '../error-text'
+import { errorText, GENERIC_ERROR_TEXT } from '../error-text'
 
 type EventType = components['schemas']['EventType']
 
 type CatalogState =
   | { status: 'loading' }
-  | { status: 'failed' }
+  | { status: 'failed'; text: string }
   | { status: 'loaded'; eventTypes: EventType[] }
 
 // Каталог типов встреч: docs/product-rules.md, «Каталог типов встреч».
@@ -29,7 +29,7 @@ function CatalogContent({ state }: { state: CatalogState }) {
     case 'loading':
       return <p>Загружаем типы встреч…</p>
     case 'failed':
-      return <p role="alert">{GENERIC_ERROR_TEXT}</p>
+      return <p role="alert">{state.text}</p>
     case 'loaded':
       if (state.eventTypes.length === 0) {
         return <p>Владелец пока не добавил типы встреч</p>
@@ -58,16 +58,19 @@ function useEventTypes(): CatalogState {
     // Ответ, пришедший после ухода со страницы, не применяется.
     let active = true
     api.GET('/api/event-types').then(
-      ({ data }) => {
+      ({ data, error }) => {
         if (active) {
           setState(
-            data === undefined ? { status: 'failed' } : { status: 'loaded', eventTypes: data },
+            data === undefined
+              ? { status: 'failed', text: errorText(error.code) }
+              : { status: 'loaded', eventTypes: data },
           )
         }
       },
       () => {
         if (active) {
-          setState({ status: 'failed' })
+          // Сеть не ответила: кода ошибки нет.
+          setState({ status: 'failed', text: GENERIC_ERROR_TEXT })
         }
       },
     )
