@@ -1,5 +1,4 @@
-import time as time_module
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from itertools import pairwise
 
@@ -13,30 +12,7 @@ from app.owner_time import (
     to_utc,
 )
 
-
-@pytest.fixture(
-    autouse=True,
-    params=[None, "America/New_York", "Asia/Vladivostok"],
-    ids=["process-tz-unchanged", "process-tz-America/New_York", "process-tz-Asia/Vladivostok"],
-)
-def process_time_zone(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[None]:
-    """Каждый тест идёт и под поясом процесса, отличным от пояса владельца.
-
-    Пояс процесса меняется через TZ и time.tzset, которого нет под Windows.
-    """
-    zone = request.param
-    if zone is None:
-        yield
-        return
-    if not hasattr(time_module, "tzset"):
-        pytest.skip("time.tzset недоступен под Windows")
-    monkeypatch.setenv("TZ", zone)
-    time_module.tzset()
-    yield
-    monkeypatch.undo()
-    time_module.tzset()
+pytestmark = pytest.mark.usefixtures("process_time_zone")
 
 
 def test_owner_day_is_a_half_interval_of_utc_moments() -> None:
