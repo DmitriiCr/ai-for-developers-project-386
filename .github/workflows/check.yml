@@ -42,10 +42,23 @@ jobs:
           pnpm install --frozen-lockfile
           uv sync --locked --directory backend
 
+      # `mise run check` включает браузерные тесты (`mise run e2e`).
+      - name: Install Chromium
+        run: pnpm --filter @call-booking/e2e exec playwright install --with-deps chromium
+
       - name: Run checks
         run: mise run check
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: e2e/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Generated code is up to date
         run: mise run generate:check

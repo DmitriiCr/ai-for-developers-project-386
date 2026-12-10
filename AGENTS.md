@@ -8,6 +8,7 @@
 - `openapi/openapi.yaml` — OpenAPI, сгенерированный из `spec/`.
 - `backend/` — FastAPI, Python 3.14, зависимости через uv (`pyproject.toml`, `uv.lock`).
 - `frontend/` — Vite + React + TypeScript, зависимости через pnpm.
+- `e2e/` — браузерные тесты на Playwright (только Chromium), пакет workspace pnpm. Сервер для них поднимает `backend/tests/e2e_server.py`: он лежит вне `backend/app/` и в образ не попадает (ADR 0006).
 - `Dockerfile` и `.dockerignore` — один образ, FastAPI отдаёт API и собранный фронтенд (папка из `FRONTEND_DIST`, см. ADR 0001).
 - `mise.toml` — версии всех инструментов и задачи. `hk.pkl` — git-хуки и набор проверок.
 - `release-please-config.json`, `.release-please-manifest.json`, `version.txt`, `CHANGELOG.md` — релизы через release-please (см. «Коммиты»).
@@ -16,11 +17,12 @@
 
 ## Команды
 
-- `mise install`, затем `mise run setup` — инструменты, зависимости и git-хуки.
-- `mise run check` — все проверки, кроме сборки и запуска Docker-образа (`mise run docker:smoke`, в CI). Изменение не готово, пока эта команда не проходит.
+- `mise install`, затем `mise run setup` — инструменты, зависимости, Chromium для браузерных тестов и git-хуки.
+- `mise run check` — все проверки, включая браузерные тесты (`mise run e2e`), кроме сборки и запуска Docker-образа (`mise run docker:smoke`, в CI). Нужен установленный Chromium Playwright: его ставит `mise run setup` или `pnpm --filter @call-booking/e2e exec playwright install chromium`. Изменение не готово, пока эта команда не проходит. Хук `pre-push` браузерные тесты не запускает, их запускает CI.
 - `mise run fix` — безопасные автоисправления (форматирование, часть правил линтеров).
 - `mise run generate` — пересобрать всё, что генерируется из контракта.
 - `mise run test` — тесты бэкенда (pytest) и фронтенда (Vitest).
+- `mise run e2e` — только браузерные тесты: собирает фронтенд и запускает Playwright против uvicorn из `backend/tests/e2e_server.py` на свободном порту. При падении trace лежит в `e2e/test-results/`, открыть: `pnpm --filter @call-booking/e2e exec playwright show-trace <путь к trace.zip>`.
 - `mise run docker:smoke` — собрать образ, запустить с `PORT=8080` и проверить `/`, `/book`, `/api/event-types`; нужен Docker, в CI запускается отдельной задачей.
 
 Запуск для разработки, в двух терминалах:
