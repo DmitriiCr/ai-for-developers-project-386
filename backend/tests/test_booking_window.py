@@ -1,4 +1,4 @@
-"""Дни окна записи через API: docs/product-rules.md, «Окно записи», «Показ слотов».
+"""Дни окна записи и слоты дня через API: docs/product-rules.md, «Окно записи», «Показ слотов».
 
 Часы стоят на опорном моменте: четверг `2026-12-10`, 12:00 по Москве.
 """
@@ -77,3 +77,82 @@ def test_days_of_event_type_id_off_format_are_validation_error(client: ContractC
     response = client.get("/api/event-types/Consultation/days")
 
     assert_api_error(response, 422, "validation_error", ["eventTypeId"])
+
+
+def slots_of(client: ContractClient, event_type_id: str, day: str) -> list[str]:
+    response = client.get(f"/api/event-types/{event_type_id}/slots", params={"date": day})
+    assert response.status_code == 200
+    return [slot["start"] for slot in response.json()]
+
+
+def test_slots_of_today_are_future_starts_in_utc_ascending(
+    client: ContractClient, consultation: str
+) -> None:
+    starts = slots_of(client, consultation, "2026-12-10")
+
+    # Сейчас 12:00 по Москве: 12:00 уже не в будущем, первый старт 12:15, последний 17:00.
+    assert starts[0] == "2026-12-10T09:15:00Z"
+    assert starts[-1] == "2026-12-10T14:00:00Z"
+    assert len(starts) == 20
+    assert starts == sorted(starts)
+
+
+def test_slots_of_last_window_day_start_at_working_hours(
+    client: ContractClient, consultation: str
+) -> None:
+    starts = slots_of(client, consultation, "2026-12-23")
+
+    assert starts[0] == "2026-12-23T06:00:00Z"
+    assert starts[-1] == "2026-12-23T14:00:00Z"
+
+
+def test_slots_of_weekend_in_window_are_empty(client: ContractClient, consultation: str) -> None:
+    assert slots_of(client, consultation, "2026-12-12") == []
+
+
+@pytest.mark.parametrize("day", ["2026-12-24", "2026-12-09"])
+def test_slots_of_day_outside_window_are_rejected(
+    client: ContractClient, consultation: str, day: str
+) -> None:
+    response = client.get(f"/api/event-types/{consultation}/slots", params={"date": day})
+
+    assert_api_error(response, 422, "outside_booking_window")
+
+
+def test_slots_window_moves_at_owner_midnight(
+    client: ContractClient, clock: FakeClock, consultation: str
+) -> None:
+    clock.now = datetime(2026, 12, 10, 21, 0, tzinfo=UTC)
+
+    assert slots_of(client, consultation, "2026-12-24")[0] == "2026-12-24T06:00:00Z"
+    response = client.get(f"/api/event-types/{consultation}/slots", params={"date": "2026-12-10"})
+    assert_api_error(response, 422, "outside_booking_window")
+
+
+def test_slots_date_not_a_date_is_validation_error(
+    client: ContractClient, consultation: str
+) -> None:
+    response = client.get(f"/api/event-types/{consultation}/slots", params={"date": "2026-13-01"})
+
+    assert_api_error(response, 422, "validation_error", ["date"])
+
+
+def test_slots_without_date_is_validation_error(client: ContractClient, consultation: str) -> None:
+    response = client.get(f"/api/event-types/{consultation}/slots")
+
+    assert_api_error(response, 422, "validation_error", ["date"])
+
+
+def test_slots_schema_errors_come_together(client: ContractClient) -> None:
+    response = client.get("/api/event-types/Consultation/slots", params={"date": "2026-13-01"})
+
+    assert_api_error(response, 422, "validation_error", ["eventTypeId", "date"])
+
+
+@pytest.mark.parametrize("day", ["2026-12-11", "2026-12-24"])
+def test_slots_of_unknown_event_type_are_not_found_even_outside_window(
+    client: ContractClient, consultation: str, day: str
+) -> None:
+    response = client.get("/api/event-types/short-call/slots", params={"date": day})
+
+    assert_api_error(response, 404, "not_found")

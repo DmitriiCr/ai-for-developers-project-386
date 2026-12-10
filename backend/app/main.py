@@ -1,10 +1,10 @@
 import os
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path, PurePath
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi import Path as PathParam
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
@@ -12,9 +12,9 @@ from starlette.routing import Match, Mount
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
-from app.booking_rules import window_days
+from app.booking_rules import free_starts, window_days
 from app.errors import ApiFailure, error_responses, install_error_handlers
-from app.generated.models import BookingWindowDay, ErrorCode, EventType, OwnerProfile
+from app.generated.models import BookingWindowDay, ErrorCode, EventType, OwnerProfile, Slot
 from app.owner_profile import OWNER_PROFILE
 from app.storage import Storage
 
@@ -96,6 +96,25 @@ def list_booking_window_days(
         BookingWindowDay(date=day, hasFreeSlots=has_free_slots)
         for day, has_free_slots in window_days(event_type.durationMinutes, now)
     ]
+
+
+@api.get(
+    "/event-types/{eventTypeId}/slots",
+    operation_id="EventTypes_listSlots",
+    tags=["guest"],
+    responses=error_responses(404, 422),
+)
+def list_day_slots(
+    event_type_id: EventTypeIdPath,
+    day: Annotated[date, Query(alias="date")],
+    storage: StorageDep,
+    now: NowDep,
+) -> list[Slot]:
+    event_type = event_type_from_path(event_type_id, storage)
+    starts = free_starts(day, event_type.durationMinutes, now)
+    if starts == ErrorCode.outside_booking_window:
+        raise ApiFailure(starts, f"День {day.isoformat()} вне окна записи")
+    return [Slot(start=start) for start in starts]
 
 
 def event_type_from_path(event_type_id: str, storage: Storage) -> EventType:
