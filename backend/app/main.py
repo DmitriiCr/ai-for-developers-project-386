@@ -1,4 +1,6 @@
 import os
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path, PurePath
 from typing import Annotated
 
@@ -22,6 +24,22 @@ def get_storage(request: Request) -> Storage:
 
 
 StorageDep = Annotated[Storage, Depends(get_storage)]
+
+Clock = Callable[[], datetime]
+"""Часы приложения: «сейчас» в UTC (ADR 0006)."""
+
+
+def system_clock() -> datetime:
+    """Системное время в UTC, часы рабочего приложения."""
+    return datetime.now(UTC)
+
+
+def get_now(request: Request) -> datetime:
+    """«Сейчас» запроса. FastAPI кэширует зависимость, поэтому часы читаются раз на запрос."""
+    return request.app.state.clock()
+
+
+NowDep = Annotated[datetime, Depends(get_now)]
 
 
 @api.get(
@@ -64,9 +82,13 @@ class FrontendMount(Mount):
         return super().matches(scope)
 
 
-def create_app(frontend_dist: Path | None) -> FastAPI:
-    """Приложение с API и, если папка сборки есть, с фронтендом (ADR 0001)."""
+def create_app(frontend_dist: Path | None, clock: Clock = system_clock) -> FastAPI:
+    """Приложение с API и, если папка сборки есть, с фронтендом (ADR 0001).
+
+    `clock` — источник «сейчас» (ADR 0006): тесты передают свои часы.
+    """
     app = FastAPI(title="Call Booking API")
+    app.state.clock = clock
     install_error_handlers(app)
     # Своё пустое хранилище у каждого приложения, а значит и у каждого теста (ADR 0003).
     app.state.storage = Storage()
