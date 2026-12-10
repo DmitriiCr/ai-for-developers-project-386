@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -249,5 +249,207 @@ describe('Навигация между гостем и Разделом вла�
     await user.click(screen.getByRole('link', { name: 'К записи' }))
 
     expect(screen.getByRole('heading', { level: 1, name: 'Календарь звонков' })).toBeDefined()
+  })
+})
+
+describe('Типы встреч владельца', () => {
+  const CONSULTATION: EventType = {
+    id: 'consultation',
+    title: 'Консультация',
+    description: 'Разберём ваш вопрос',
+    durationMinutes: 30,
+  }
+
+  // POST создания отвечает `create`; список отдаёт то, что успели создать.
+  function ownerApi(create: (body: EventType) => Response) {
+    const eventTypes: EventType[] = []
+    return stubApi(async (path, request) => {
+      if (path === '/api/owner/event-types' && request.method === 'POST') {
+        const body = (await request.json()) as EventType
+        const response = create(body)
+        if (response.status === 201) {
+          eventTypes.push(body)
+        }
+        return response
+      }
+      return apiResponses({ eventTypes: [...eventTypes] })(path)
+    })
+  }
+
+  async function fillForm(user: ReturnType<typeof userEvent.setup>, eventType: EventType) {
+    await user.type(screen.getByRole('textbox', { name: 'Идентификатор' }), eventType.id)
+    await user.type(screen.getByRole('textbox', { name: 'Название' }), eventType.title)
+    if (eventType.description !== '') {
+      await user.type(screen.getByRole('textbox', { name: 'Описание' }), eventType.description)
+    }
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Длительность' }),
+      `${eventType.durationMinutes} минут`,
+    )
+  }
+
+  it('показывает типы встреч в порядке из API', async () => {
+    stubApi(
+      apiResponses({
+        eventTypes: [
+          { id: 'review', title: 'Разбор проекта', description: '', durationMinutes: 60 },
+          CONSULTATION,
+        ],
+      }),
+    )
+    renderAt('/owner/event-types')
+
+    const list = await screen.findByRole('list', { name: 'Типы встреч' })
+    expect(
+      within(list)
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['Разбор проекта', 'Консультация'])
+    expect(within(list).getByText('consultation')).toBeDefined()
+    expect(within(list).getByText('60 минут')).toBeDefined()
+    expect(within(list).getByText('Разберём ваш вопрос')).toBeDefined()
+  })
+
+  it('без типов встреч говорит, что их пока нет', async () => {
+    renderAt('/owner/event-types')
+
+    expect(await screen.findByText('Типов встреч пока нет')).toBeDefined()
+  })
+
+  it('предлагает длительность из списка от 15 до 240 минут с шагом 15', () => {
+    renderAt('/owner/event-types')
+
+    const options = within(screen.getByRole('combobox', { name: 'Длительность' })).getAllByRole(
+      'option',
+    )
+    expect(options.map((option) => option.getAttribute('value'))).toEqual([
+      '15',
+      '30',
+      '45',
+      '60',
+      '75',
+      '90',
+      '105',
+      '120',
+      '135',
+      '150',
+      '165',
+      '180',
+      '195',
+      '210',
+      '225',
+      '240',
+    ])
+    expect(options[0].textContent).toBe('15 минут')
+  })
+
+  it('создаёт тип встречи: список обновляется, форма очищается', async () => {
+    const create = vi.fn((body: EventType) => Response.json(body, { status: 201 }))
+    const fetchMock = ownerApi(create)
+    const user = userEvent.setup()
+    renderAt('/owner/event-types')
+    expect(await screen.findByText('Типов встреч пока нет')).toBeDefined()
+
+    await fillForm(user, { ...CONSULTATION, durationMinutes: 240 })
+    await user.click(screen.getByRole('button', { name: 'Создать' }))
+
+    const list = await screen.findByRole('list', { name: 'Типы встреч' })
+    expect(within(list).getByRole('heading', { level: 2, name: 'Консультация' })).toBeDefined()
+    expect(within(list).getByText('240 минут')).toBeDefined()
+    expect(create).toHaveBeenCalledWith({ ...CONSULTATION, durationMinutes: 240 })
+    expect(requestsTo(fetchMock, '/api/event-types')).toHaveLength(2)
+    expect(screen.getByRole('textbox', { name: 'Идентификатор' })).toHaveProperty('value', '')
+    expect(screen.getByRole('textbox', { name: 'Название' })).toHaveProperty('value', '')
+    expect(screen.getByRole('textbox', { name: 'Описание' })).toHaveProperty('value', '')
+    expect(screen.getByRole('combobox', { name: 'Длительность' })).toHaveProperty('value', '30')
+  })
+
+  it('при занятом идентификаторе пишет об этом у поля и не очищает форму', async () => {
+    const fetchMock = ownerApi(() =>
+      Response.json(
+        { code: 'event_type_id_taken', message: 'Тип встречи с таким id уже есть' },
+        { status: 409 },
+      ),
+    )
+    const user = userEvent.setup()
+    renderAt('/owner/event-types')
+
+    await fillForm(user, CONSULTATION)
+    await user.click(screen.getByRole('button', { name: 'Создать' }))
+
+    const idField = await screen.findByRole('textbox', {
+      name: 'Идентификатор',
+      description: 'Такой идентификатор уже занят',
+    })
+    expect(idField).toHaveProperty('value', 'consultation')
+    expect(screen.getByRole('textbox', { name: 'Название' })).toHaveProperty(
+      'value',
+      'Консультация',
+    )
+    expect(screen.queryByText('Тип встречи с таким id уже есть')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(requestsTo(fetchMock, '/api/event-types')).toHaveLength(1)
+  })
+
+  it('при validation_error показывает текст у каждого поля из fields', async () => {
+    ownerApi(() =>
+      Response.json(
+        {
+          code: 'validation_error',
+          message: 'Запрос не соответствует схеме',
+          fields: [
+            { field: 'id', message: 'Не проходит схему: pattern' },
+            { field: 'title', message: 'Не проходит схему: pattern' },
+            { field: 'description', message: 'Не проходит схему: max_length' },
+          ],
+        },
+        { status: 422 },
+      ),
+    )
+    const user = userEvent.setup()
+    renderAt('/owner/event-types')
+
+    await fillForm(user, { ...CONSULTATION, id: 'Bad-Id', title: ' ' })
+    await user.click(screen.getByRole('button', { name: 'Создать' }))
+
+    expect(
+      await screen.findByRole('textbox', {
+        name: 'Идентификатор',
+        description: 'Только строчные латинские буквы, цифры и дефис',
+      }),
+    ).toBeDefined()
+    expect(
+      screen.getByRole('textbox', { name: 'Название', description: 'Введите название' }),
+    ).toBeDefined()
+    expect(
+      screen.getByRole('textbox', { name: 'Описание', description: 'Не длиннее 1000 символов' }),
+    ).toBeDefined()
+    expect(screen.queryByText(/Не проходит схему/)).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('при ошибке без поля показывает общий текст, а успешная повторная отправка его убирает', async () => {
+    let fail = true
+    ownerApi((body) =>
+      fail
+        ? Response.json({ code: 'internal_error', message: 'Внутренняя ошибка' }, { status: 500 })
+        : Response.json(body, { status: 201 }),
+    )
+    const user = userEvent.setup()
+    renderAt('/owner/event-types')
+
+    await fillForm(user, CONSULTATION)
+    await user.click(screen.getByRole('button', { name: 'Создать' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Что-то пошло не так. Попробуйте ещё раз',
+    )
+
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'Создать' }))
+
+    const list = await screen.findByRole('list', { name: 'Типы встреч' })
+    expect(within(list).getByRole('heading', { level: 2, name: 'Консультация' })).toBeDefined()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
