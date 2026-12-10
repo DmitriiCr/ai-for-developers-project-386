@@ -1,0 +1,53 @@
+"""Правила записи: окно записи и свободные старты (docs/product-rules.md, «Окно записи»,
+«Показ слотов»).
+
+Все функции чистые и получают «сейчас» аргументом `now` (ADR 0006): модуль часов не
+читает. Календарные дни и старты считает модуль времени владельца.
+"""
+
+from datetime import date, datetime, timedelta
+from typing import Final, Literal, NamedTuple
+
+from app.generated.models import ErrorCode
+from app.owner_time import day_starts, owner_day_of
+
+BOOKING_WINDOW_DAYS: Final = 14
+"""Длина окна записи в календарных днях, считая сегодняшний."""
+
+
+class WindowDay(NamedTuple):
+    """День окна записи и есть ли в нём свободные старты."""
+
+    day: date
+    has_free_slots: bool
+
+
+def booking_window(now: datetime) -> list[date]:
+    """Дни окна записи по возрастанию: `[D, D+13]`, где `D` — сегодня по поясу владельца."""
+    today = owner_day_of(now)
+    return [today + timedelta(days=offset) for offset in range(BOOKING_WINDOW_DAYS)]
+
+
+def free_starts(
+    day: date, duration_minutes: int, now: datetime
+) -> list[datetime] | Literal[ErrorCode.outside_booking_window]:
+    """Свободные старты дня по возрастанию, в UTC, или `outside_booking_window`.
+
+    Свободен старт из перечня стартов дня строго позже `now`. Нерабочий день и день,
+    где ничего не осталось, дают пустой список.
+    """
+    if day not in booking_window(now):
+        return ErrorCode.outside_booking_window
+    return _future_starts(day, duration_minutes, now)
+
+
+def window_days(duration_minutes: int, now: datetime) -> list[WindowDay]:
+    """Все дни окна записи по возрастанию и есть ли в каждом свободные старты."""
+    return [
+        WindowDay(day, has_free_slots=bool(_future_starts(day, duration_minutes, now)))
+        for day in booking_window(now)
+    ]
+
+
+def _future_starts(day: date, duration_minutes: int, now: datetime) -> list[datetime]:
+    return [start for start in day_starts(day, duration_minutes) if start > now]
