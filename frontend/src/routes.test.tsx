@@ -16,9 +16,11 @@ function renderAt(path: string) {
 }
 
 // Сеть подменяется только на границе `fetch`: клиент API и страницы настоящие.
-// Ответ — функция пути запроса; неизвестный путь роняет тест.
-function stubApi(respond: (path: string) => Response) {
-  const fetchMock = vi.fn(async (request: Request) => respond(new URL(request.url).pathname))
+// Ответ — функция пути и самого запроса; неизвестный путь роняет тест.
+function stubApi(respond: (path: string, request: Request) => Response | Promise<Response>) {
+  const fetchMock = vi.fn(async (request: Request) =>
+    respond(new URL(request.url).pathname, request),
+  )
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -205,5 +207,47 @@ describe('Каталог типов встреч', () => {
     renderAt('/book')
 
     expect(await screen.findByText('Что-то пошло не так. Попробуйте ещё раз')).toBeDefined()
+  })
+})
+
+describe('Навигация между гостем и Разделом владельца', () => {
+  it('в шапке гостя есть ссылка «Для владельца» на /owner', () => {
+    renderAt('/')
+
+    expect(screen.getByRole('link', { name: 'Для владельца' }).getAttribute('href')).toBe('/owner')
+  })
+
+  it('/owner открывает Предстоящие встречи', async () => {
+    const router = createMemoryRouter(routes, { initialEntries: ['/owner'] })
+    render(<RouterProvider router={router} />)
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Предстоящие встречи' }),
+    ).toBeDefined()
+    expect(router.state.location.pathname).toBe('/owner/bookings')
+  })
+
+  it('в шапке Раздела владельца вкладки и ссылка «К записи», а шапки гостя нет', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+
+    await user.click(screen.getByRole('link', { name: 'Для владельца' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Предстоящие встречи' }),
+    ).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Предстоящие встречи' }).getAttribute('href')).toBe(
+      '/owner/bookings',
+    )
+    expect(screen.getByRole('link', { name: 'К записи' }).getAttribute('href')).toBe('/')
+    expect(screen.queryByRole('link', { name: 'Для владельца' })).toBeNull()
+
+    await user.click(screen.getByRole('link', { name: 'Типы встреч' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Типы встреч владельца' })).toBeDefined()
+
+    await user.click(screen.getByRole('link', { name: 'К записи' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Календарь звонков' })).toBeDefined()
   })
 })
