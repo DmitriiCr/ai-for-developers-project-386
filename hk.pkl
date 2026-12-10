@@ -50,6 +50,19 @@ local fast = new Mapping<String, Step> {
     check = "pnpm exec oxlint --deny-warnings --no-error-on-unmatched-pattern {{files}}"
   }
 
+  // Браузерные тесты: TypeScript + Playwright, те же форматтер и линтер.
+  ["oxfmt-e2e"] {
+    dir = "e2e"
+    glob = List("**/*.ts", "**/*.json")
+    check = "pnpm exec oxfmt --check --no-error-on-unmatched-pattern {{files}}"
+    fix = "pnpm exec oxfmt --no-error-on-unmatched-pattern {{files}}"
+  }
+  ["oxlint-e2e"] {
+    dir = "e2e"
+    glob = List("**/*.ts")
+    check = "pnpm exec oxlint --deny-warnings --no-error-on-unmatched-pattern {{files}}"
+  }
+
   // Бэкенд: Python + FastAPI.
   ["ruff-format"] {
     dir = "backend"
@@ -72,6 +85,10 @@ local all = (fast) {
   ["tsc"] {
     glob = frontendSources
     check = "pnpm --filter @call-booking/frontend run --silent typecheck"
+  }
+  ["tsc-e2e"] {
+    glob = List("e2e/**/*.ts", "e2e/**/*.json")
+    check = "pnpm --filter @call-booking/e2e run --silent typecheck"
   }
   ["vitest"] {
     glob = frontendSources

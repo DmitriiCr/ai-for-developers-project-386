@@ -63,6 +63,14 @@ run = [
   "pnpm --filter @call-booking/frontend run test",
 ]
 
+[tasks.e2e]
+description = "Браузерные тесты: собрать фронтенд и запустить Playwright (нужен Chromium)"
+run = [
+  "pnpm --filter @call-booking/frontend run build",
+  # Сервер поднимает e2e/playwright.config.ts: uvicorn из backend/tests/e2e_server.py.
+  "pnpm --filter @call-booking/e2e run test",
+]
+
 [tasks."dev:backend"]
 description = "API для разработки: uvicorn с перезапуском на http://localhost:8000"
 run = "uv run --directory backend uvicorn app.main:app --reload --port 8000"

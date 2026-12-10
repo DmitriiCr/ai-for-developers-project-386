@@ -11,3 +11,8 @@ __pycache__/
 !.env.example
 .idea/
 .lycheecache
+
+# Результаты Playwright: trace и отчёты браузерных тестов.
+test-results/
+playwright-report/
+blob-report/
