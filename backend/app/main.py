@@ -12,7 +12,8 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
 from app.errors import error_responses, install_error_handlers
-from app.generated.models import EventType
+from app.generated.models import EventType, OwnerProfile
+from app.owner_profile import OWNER_PROFILE
 from app.storage import Storage
 
 api = APIRouter(prefix="/api")
@@ -40,6 +41,16 @@ def get_now(request: Request) -> datetime:
 
 
 NowDep = Annotated[datetime, Depends(get_now)]
+
+
+@api.get(
+    "/profile",
+    operation_id="Profile_get",
+    tags=["guest"],
+    responses=error_responses(),
+)
+def get_profile() -> OwnerProfile:
+    return OWNER_PROFILE
 
 
 @api.get(
