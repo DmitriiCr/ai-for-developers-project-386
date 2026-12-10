@@ -1,9 +1,25 @@
 # Code generated from openapi/openapi.yaml by mise run generate. DO NOT EDIT.
 
+from datetime import date as date_aliased
 from enum import StrEnum
 from typing import Annotated
 
 from pydantic import BaseModel, Field
+
+
+class BookingWindowDay(BaseModel):
+    date: Annotated[
+        date_aliased,
+        Field(
+            description="Календарный день по поясу владельца. См. docs/product-rules.md, «Время и часовой пояс»."
+        ),
+    ]
+    hasFreeSlots: Annotated[
+        bool,
+        Field(
+            description="Есть ли в этот день свободные старты для типа встречи. См. docs/product-rules.md, «Показ слотов»."
+        ),
+    ]
 
 
 class ErrorCode(StrEnum):

@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/event-types/{eventTypeId}/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Дни окна записи по возрастанию для календаря Страницы типа встречи: 404 `not_found`, 422 `validation_error`. См. docs/product-rules.md, «Окно записи». */
+        get: operations["EventTypes_listDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/owner/event-types": {
         parameters: {
             query?: never;
@@ -84,6 +101,16 @@ export interface components {
             message: string;
             /** @description Нарушения схемы, только у `validation_error`. */
             fields?: components["schemas"]["FieldError"][];
+        };
+        /** @description День окна записи для одного типа встречи. См. docs/product-rules.md, «Окно записи». */
+        BookingWindowDay: {
+            /**
+             * Format: date
+             * @description Календарный день по поясу владельца. См. docs/product-rules.md, «Время и часовой пояс».
+             */
+            date: string;
+            /** @description Есть ли в этот день свободные старты для типа встречи. См. docs/product-rules.md, «Показ слотов». */
+            hasFreeSlots: boolean;
         };
         /**
          * @description Код ошибки API. Статус и условия каждого кода — в docs/product-rules.md, «Ошибки API».
@@ -175,6 +202,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventType"];
+                };
+            };
+            /** @description Ошибка 404: сущности с идентификатором из пути нет. См. docs/product-rules.md, «Ошибки API». */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Ошибка 422: данные не проходят схему или правило продукта. См. docs/product-rules.md, «Ошибки API». */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    EventTypes_listDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца». */
+                eventTypeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingWindowDay"][];
                 };
             };
             /** @description Ошибка 404: сущности с идентификатором из пути нет. См. docs/product-rules.md, «Ошибки API». */

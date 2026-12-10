@@ -47,6 +47,15 @@ model EventType {
   durationMinutes: int32;
 }
 
+/** День окна записи для одного типа встречи. См. docs/product-rules.md, «Окно записи». */
+model BookingWindowDay {
+  /** Календарный день по поясу владельца. См. docs/product-rules.md, «Время и часовой пояс». */
+  date: plainDate;
+
+  /** Есть ли в этот день свободные старты для типа встречи. См. docs/product-rules.md, «Показ слотов». */
+  hasFreeSlots: boolean;
+}
+
 /** Код ошибки API. Статус и условия каждого кода — в docs/product-rules.md, «Ошибки API». */
 enum ErrorCode {
   validation_error,
@@ -103,6 +112,18 @@ interface EventTypes {
    */
   @get get(@path eventTypeId: EventType.id):
     | EventType
+    | NotFoundError
+    | UnprocessableError
+    | ApiError;
+
+  /**
+   * Дни окна записи по возрастанию для календаря Страницы типа встречи: 404 `not_found`, 422 `validation_error`. См. docs/product-rules.md, «Окно записи».
+   * @param eventTypeId Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».
+   */
+  @get
+  @route("{eventTypeId}/days")
+  listDays(@path eventTypeId: EventType.id):
+    | BookingWindowDay[]
     | NotFoundError
     | UnprocessableError
     | ApiError;
