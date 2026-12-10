@@ -115,6 +115,57 @@ paths:
                 $ref: '#/components/schemas/ApiError'
       tags:
         - guest
+  /api/event-types/{eventTypeId}/slots:
+    get:
+      operationId: EventTypes_listSlots
+      description: 'Свободные старты дня по возрастанию: 404 `not_found`; 422 `validation_error`, `outside_booking_window`. См. docs/product-rules.md, «Показ слотов».'
+      parameters:
+        - name: eventTypeId
+          in: path
+          required: true
+          description: Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+        - name: date
+          in: query
+          required: true
+          description: Календарный день по поясу владельца. См. docs/product-rules.md, «Время и часовой пояс».
+          schema:
+            type: string
+            format: date
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Slot'
+        '404':
+          description: 'Ошибка 404: сущности с идентификатором из пути нет. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: 'Ошибка 422: данные не проходят схему или правило продукта. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - guest
   /api/owner/event-types:
     post:
       operationId: OwnerEventTypes_create
@@ -282,6 +333,16 @@ components:
           type: string
           description: Пояс владельца, IANA-имя. См. docs/product-rules.md, «Время и часовой пояс».
       description: 'Профиль владельца: имя и пояс. См. docs/product-rules.md, «Владелец и роли».'
+    Slot:
+      type: object
+      required:
+        - start
+      properties:
+        start:
+          type: string
+          format: date-time
+          description: Момент старта в UTC. См. docs/product-rules.md, «Время и часовой пояс».
+      description: Свободный старт дня для одного типа встречи. См. docs/product-rules.md, «Показ слотов».
 servers:
   - url: /
     description: Тот же хост, что и фронтенд

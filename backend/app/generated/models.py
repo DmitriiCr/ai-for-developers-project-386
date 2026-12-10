@@ -4,7 +4,7 @@ from datetime import date as date_aliased
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 
 class BookingWindowDay(BaseModel):
@@ -86,6 +86,15 @@ class OwnerProfile(BaseModel):
         str,
         Field(
             description="Пояс владельца, IANA-имя. См. docs/product-rules.md, «Время и часовой пояс»."
+        ),
+    ]
+
+
+class Slot(BaseModel):
+    start: Annotated[
+        AwareDatetime,
+        Field(
+            description="Момент старта в UTC. См. docs/product-rules.md, «Время и часовой пояс»."
         ),
     ]
 

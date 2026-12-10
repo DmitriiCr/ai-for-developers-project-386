@@ -56,6 +56,12 @@ model BookingWindowDay {
   hasFreeSlots: boolean;
 }
 
+/** Свободный старт дня для одного типа встречи. См. docs/product-rules.md, «Показ слотов». */
+model Slot {
+  /** Момент старта в UTC. См. docs/product-rules.md, «Время и часовой пояс». */
+  start: utcDateTime;
+}
+
 /** Код ошибки API. Статус и условия каждого кода — в docs/product-rules.md, «Ошибки API». */
 enum ErrorCode {
   validation_error,
@@ -124,6 +130,19 @@ interface EventTypes {
   @route("{eventTypeId}/days")
   listDays(@path eventTypeId: EventType.id):
     | BookingWindowDay[]
+    | NotFoundError
+    | UnprocessableError
+    | ApiError;
+
+  /**
+   * Свободные старты дня по возрастанию: 404 `not_found`; 422 `validation_error`, `outside_booking_window`. См. docs/product-rules.md, «Показ слотов».
+   * @param eventTypeId Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».
+   * @param date Календарный день по поясу владельца. См. docs/product-rules.md, «Время и часовой пояс».
+   */
+  @get
+  @route("{eventTypeId}/slots")
+  listSlots(@path eventTypeId: EventType.id, @query date: plainDate):
+    | Slot[]
     | NotFoundError
     | UnprocessableError
     | ApiError;
