@@ -1,13 +1,41 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { components } from './api/schema'
 import { routes } from './routes'
+
+type EventType = components['schemas']['EventType']
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(<RouterProvider router={router} />)
 }
+
+// Сеть подменяется только на границе `fetch`: клиент API и страницы настоящие.
+// Ответ — функция пути запроса; неизвестный путь роняет тест.
+function stubApi(respond: (path: string) => Response) {
+  const fetchMock = vi.fn(async (request: Request) => respond(new URL(request.url).pathname))
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function eventTypesResponse(eventTypes: EventType[]) {
+  return (path: string) => {
+    if (path === '/api/event-types') {
+      return Response.json(eventTypes)
+    }
+    throw new Error(`Неожиданный запрос ${path}`)
+  }
+}
+
+beforeEach(() => {
+  stubApi(eventTypesResponse([]))
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('Главная', () => {
   it('объясняет сервис и ведёт в каталог типов встреч', () => {
@@ -25,7 +53,7 @@ describe('Главная', () => {
     await user.click(screen.getByRole('link', { name: 'Записаться' }))
 
     expect(screen.getByRole('heading', { level: 1, name: 'Каталог типов встреч' })).toBeDefined()
-    expect(screen.getByText('Скоро здесь можно будет выбрать тип встречи')).toBeDefined()
+    expect(await screen.findByText('Владелец пока не добавил типы встреч')).toBeDefined()
 
     await user.click(screen.getByRole('link', { name: 'На главную' }))
 
@@ -39,5 +67,56 @@ describe('Каталог типов встреч', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Каталог типов встреч' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'На главную' }).getAttribute('href')).toBe('/')
+  })
+
+  it('показывает название, описание и длительность каждого типа встречи', async () => {
+    const fetchMock = stubApi(
+      eventTypesResponse([
+        {
+          id: 'consultation',
+          title: 'Консультация',
+          description: 'Разберём ваш вопрос',
+          durationMinutes: 30,
+        },
+        { id: 'review', title: 'Разбор проекта', description: '', durationMinutes: 60 },
+      ]),
+    )
+    renderAt('/book')
+
+    const consultation = await screen.findByRole('link', { name: 'Консультация' })
+    expect(consultation.getAttribute('href')).toBe('/book/consultation')
+    expect(screen.getByText('Разберём ваш вопрос')).toBeDefined()
+    expect(screen.getByText('30 минут')).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Разбор проекта' }).getAttribute('href')).toBe(
+      '/book/review',
+    )
+    expect(screen.getByText('60 минут')).toBeDefined()
+    expect(screen.queryByText('Владелец пока не добавил типы встреч')).toBeNull()
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it('без типов встреч говорит, что владелец их ещё не добавил', async () => {
+    renderAt('/book')
+
+    expect(await screen.findByText('Владелец пока не добавил типы встреч')).toBeDefined()
+  })
+
+  it('при ошибке загрузки показывает общий текст об ошибке', async () => {
+    stubApi(() =>
+      Response.json({ code: 'internal_error', message: 'Внутренняя ошибка' }, { status: 500 }),
+    )
+    renderAt('/book')
+
+    expect(await screen.findByText('Что-то пошло не так. Попробуйте ещё раз')).toBeDefined()
+    expect(screen.queryByText('Владелец пока не добавил типы встреч')).toBeNull()
+  })
+
+  it('при сетевом сбое показывает общий текст об ошибке', async () => {
+    stubApi(() => {
+      throw new TypeError('Failed to fetch')
+    })
+    renderAt('/book')
+
+    expect(await screen.findByText('Что-то пошло не так. Попробуйте ещё раз')).toBeDefined()
   })
 })
