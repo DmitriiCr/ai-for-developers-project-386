@@ -16,6 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.generated.models import ApiError, ErrorCode, FieldError
 
@@ -149,10 +150,43 @@ async def _on_unexpected_error(request: Request, exc: Exception) -> Response:
     return error_response(ErrorCode.internal_error, "Внутренняя ошибка сервера")
 
 
+class UnexpectedErrorMiddleware:
+    """Необработанное исключение → ответ 500 и ровно одна запись в лог.
+
+    Не обработчик `Exception`: его Starlette вызывает в `ServerErrorMiddleware`, которое после
+    ответа бросает исключение дальше, и uvicorn пишет его в лог второй раз. Этот слой стоит
+    внутри и исключение дальше не бросает. Если ответ уже начат, заменить его нечем:
+    исключение уходит серверу как есть.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        response_started = False
+
+        async def tracking_send(message: Message) -> None:
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, tracking_send)
+        except Exception as exc:
+            if response_started:
+                raise
+            response = await _on_unexpected_error(Request(scope), exc)
+            await response(scope, receive, send)
+
+
 def install_error_handlers(app: FastAPI) -> None:
     # Декоратор `exception_handler`, а не `add_exception_handler`: тип второго принимает
     # только обработчик любого `Exception`, а у обработчиков здесь точный тип исключения.
     app.exception_handler(ApiFailure)(_on_api_failure)
     app.exception_handler(RequestValidationError)(_on_validation_error)
     app.exception_handler(HTTPException)(_on_http_error)
-    app.exception_handler(Exception)(_on_unexpected_error)
+    app.add_middleware(UnexpectedErrorMiddleware)

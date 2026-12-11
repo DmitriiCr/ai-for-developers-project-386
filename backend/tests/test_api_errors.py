@@ -143,6 +143,13 @@ def test_unexpected_error_is_internal_error_and_logged(
     assert [str(exc) for exc in logged] == ["секретная подробность сбоя"]
 
 
+def test_unexpected_error_is_not_raised_to_server(probe_app: FastAPI) -> None:
+    # Исключение, которое ушло бы дальше ответа, сервер (uvicorn) записал бы в лог второй раз.
+    client = ContractClient(probe_app, raise_server_exceptions=True)
+
+    assert_api_error(client.get("/api/probe/crash"), 500, "internal_error")
+
+
 @pytest.mark.parametrize("status", [401, 413])
 def test_other_client_http_error_keeps_status_as_validation_error(
     probe_app: FastAPI, caplog: pytest.LogCaptureFixture, status: int
