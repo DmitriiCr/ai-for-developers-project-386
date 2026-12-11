@@ -110,7 +110,9 @@ def list_booking_window_days(
     event_type = event_type_from_path(event_type_id, storage)
     return [
         BookingWindowDay(date=day, hasFreeSlots=has_free_slots)
-        for day, has_free_slots in window_days(event_type.durationMinutes, now)
+        for day, has_free_slots in window_days(
+            event_type.durationMinutes, now, storage.list_bookings()
+        )
     ]
 
 
@@ -127,7 +129,7 @@ def list_day_slots(
     now: NowDep,
 ) -> list[Slot]:
     event_type = event_type_from_path(event_type_id, storage)
-    starts = free_starts(day, event_type.durationMinutes, now)
+    starts = free_starts(day, event_type.durationMinutes, now, storage.list_bookings())
     if starts == ErrorCode.outside_booking_window:
         raise ApiFailure(starts, f"День {day.isoformat()} вне окна записи")
     return [Slot(start=start) for start in starts]

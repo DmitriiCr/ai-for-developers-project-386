@@ -5,7 +5,7 @@
 читает. Календарные дни и старты считает модуль времени владельца.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import date, datetime, timedelta
 from typing import Final, Literal, NamedTuple
 
@@ -30,16 +30,28 @@ def booking_window(now: datetime) -> list[date]:
 
 
 def free_starts(
-    day: date, duration_minutes: int, now: datetime
+    day: date, duration_minutes: int, now: datetime, bookings: Sequence[Booking]
 ) -> list[datetime] | Literal[ErrorCode.outside_booking_window]:
     """Свободные старты дня по возрастанию, в UTC, или `outside_booking_window`.
 
-    Свободен старт из перечня стартов дня строго позже `now`. Нерабочий день и день,
-    где ничего не осталось, дают пустой список.
+    Свободен старт из перечня стартов дня строго позже `now`, чей слот не пересекается
+    ни с одним бронированием снимка `bookings` (любого типа встречи). Нерабочий день
+    и день, где ничего не осталось, дают пустой список.
     """
     if day not in booking_window(now):
         return ErrorCode.outside_booking_window
-    return _future_starts(day, duration_minutes, now)
+    return _free_starts(day, duration_minutes, now, bookings)
+
+
+def slots_overlap(
+    first_start: datetime, first_end: datetime, second_start: datetime, second_end: datetime
+) -> bool:
+    """Пересекаются ли слоты `[first_start, first_end)` и `[second_start, second_end)`.
+
+    `[a, a+d)` и `[b, b+e)` пересекаются, если `a < b+e` и `b < a+d`. Встык (`a+d = b`) —
+    не пересечение. Этой же функцией хранилище проверяет конфликт бронирования.
+    """
+    return first_start < second_end and second_start < first_end
 
 
 def slot_end(start: datetime, duration_minutes: int) -> datetime:
@@ -63,10 +75,15 @@ def booking_start_error(start: datetime, duration_minutes: int, now: datetime) -
     return grid_and_hours_error(start, duration_minutes)
 
 
-def window_days(duration_minutes: int, now: datetime) -> list[WindowDay]:
-    """Все дни окна записи по возрастанию и есть ли в каждом свободные старты."""
+def window_days(
+    duration_minutes: int, now: datetime, bookings: Sequence[Booking]
+) -> list[WindowDay]:
+    """Все дни окна записи по возрастанию и есть ли в каждом свободные старты.
+
+    Свободные старты — как в `free_starts`, со снимком бронирований `bookings`.
+    """
     return [
-        WindowDay(day, has_free_slots=bool(_future_starts(day, duration_minutes, now)))
+        WindowDay(day, has_free_slots=bool(_free_starts(day, duration_minutes, now, bookings)))
         for day in booking_window(now)
     ]
 
@@ -79,5 +96,15 @@ def upcoming_bookings(bookings: Iterable[Booking], now: datetime) -> list[Bookin
     return sorted((item for item in bookings if item.end > now), key=lambda item: item.start)
 
 
-def _future_starts(day: date, duration_minutes: int, now: datetime) -> list[datetime]:
-    return [start for start in day_starts(day, duration_minutes) if start > now]
+def _free_starts(
+    day: date, duration_minutes: int, now: datetime, bookings: Sequence[Booking]
+) -> list[datetime]:
+    return [
+        start
+        for start in day_starts(day, duration_minutes)
+        if start > now
+        and not any(
+            slots_overlap(start, slot_end(start, duration_minutes), booking.start, booking.end)
+            for booking in bookings
+        )
+    ]
