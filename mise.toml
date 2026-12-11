@@ -43,6 +43,9 @@ run = [
   "pnpm --filter @call-booking/spec run client",
   # Остальные настройки генератора — в [tool.datamodel-codegen] из backend/pyproject.toml.
   "uv run --directory backend datamodel-codegen --input ../openapi/openapi.yaml --output app/generated/models.py",
+  # Генератор пишет файл в текстовом режиме, и под Windows строки получают CRLF.
+  # Приводим к LF, как во всём репозитории (.gitattributes), чтобы generate:check был чистым.
+  '''uv run --directory backend python -c "from pathlib import Path; p = Path('app/generated/models.py'); p.write_bytes(p.read_bytes().replace(b'\r\n', b'\n'))"''',
 ]
 
 [tasks."generate:check"]
