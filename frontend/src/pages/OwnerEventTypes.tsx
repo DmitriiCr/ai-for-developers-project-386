@@ -1,8 +1,9 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
 import { errorText, GENERIC_ERROR_TEXT } from '../error-text'
 import { useEventTypes, type EventTypesState } from '../event-types'
+import { FormField } from '../FormField'
 
 type EventType = components['schemas']['EventType']
 type ApiError = components['schemas']['ApiError']
@@ -132,34 +133,6 @@ function CreateEventTypeForm({ onCreated }: { onCreated: () => void }) {
         Создать
       </button>
     </form>
-  )
-}
-
-type ControlProps = { id: string; 'aria-invalid': boolean; 'aria-describedby'?: string }
-
-// Подпись, поле и текст ошибки под ним; ошибка связана с полем через aria-describedby.
-function FormField({
-  label,
-  error,
-  children,
-}: {
-  label: string
-  error: string | undefined
-  children: (props: ControlProps) => ReactNode
-}) {
-  const id = useId()
-  const errorId = `${id}-error`
-
-  return (
-    <p>
-      <label htmlFor={id}>{label}</label>
-      {children({
-        id,
-        'aria-invalid': error !== undefined,
-        'aria-describedby': error === undefined ? undefined : errorId,
-      })}
-      {error !== undefined && <span id={errorId}>{error}</span>}
-    </p>
   )
 }
 
