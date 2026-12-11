@@ -3,6 +3,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path, PurePath
 from typing import Annotated
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi import Path as PathParam
@@ -12,10 +13,19 @@ from starlette.routing import Match, Mount
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
-from app.booking_rules import free_starts, window_days
+from app.booking_rules import booking_start_error, free_starts, slot_end, window_days
 from app.errors import ApiFailure, error_responses, install_error_handlers
-from app.generated.models import BookingWindowDay, ErrorCode, EventType, OwnerProfile, Slot
+from app.generated.models import (
+    Booking,
+    BookingRequest,
+    BookingWindowDay,
+    ErrorCode,
+    EventType,
+    OwnerProfile,
+    Slot,
+)
 from app.owner_profile import OWNER_PROFILE
+from app.owner_time import to_utc
 from app.storage import Storage
 
 api = APIRouter(prefix="/api")
@@ -123,6 +133,46 @@ def event_type_from_path(event_type_id: str, storage: Storage) -> EventType:
     if event_type is None:
         raise ApiFailure(ErrorCode.not_found, f"Типа встречи «{event_type_id}» нет")
     return event_type
+
+
+# Сообщения для разработчика по коду правила старта; интерфейс их не показывает.
+START_RULE_MESSAGES: dict[ErrorCode, str] = {
+    ErrorCode.outside_booking_window: "День старта вне окна записи",
+    ErrorCode.start_in_past: "Старт уже прошёл",
+    ErrorCode.start_off_grid: "Старт не лежит на сетке",
+    ErrorCode.outside_working_hours: "Слот вне рабочих часов владельца",
+}
+
+
+@api.post(
+    "/bookings",
+    operation_id="Bookings_create",
+    tags=["guest"],
+    status_code=201,
+    responses=error_responses(422),
+)
+def create_booking(booking_request: BookingRequest, storage: StorageDep, now: NowDep) -> Booking:
+    """Схема → тип встречи из тела → правила старта → хранилище (docs/product-rules.md,
+    «Бронирование»)."""
+    event_type = storage.get_event_type(booking_request.eventTypeId)
+    if event_type is None:
+        raise ApiFailure(
+            ErrorCode.event_type_not_found,
+            f"Типа встречи «{booking_request.eventTypeId}» нет",
+        )
+    duration = event_type.durationMinutes
+    if (error := booking_start_error(booking_request.start, duration, now)) is not None:
+        raise ApiFailure(error, START_RULE_MESSAGES[error])
+    booking = Booking(
+        id=uuid4(),
+        eventTypeId=event_type.id,
+        start=to_utc(booking_request.start),
+        end=slot_end(booking_request.start, duration),
+        guestName=booking_request.guestName,
+        guestEmail=booking_request.guestEmail,
+    )
+    storage.create_booking(booking)
+    return booking
 
 
 @api.post(

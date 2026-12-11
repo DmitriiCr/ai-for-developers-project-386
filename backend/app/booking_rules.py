@@ -41,6 +41,11 @@ def free_starts(
     return _future_starts(day, duration_minutes, now)
 
 
+def slot_end(start: datetime, duration_minutes: int) -> datetime:
+    """Конец слота `[старт, старт + длительность)` в UTC."""
+    return to_utc(start) + timedelta(minutes=duration_minutes)
+
+
 def booking_start_error(start: datetime, duration_minutes: int, now: datetime) -> ErrorCode | None:
     """Старт бронирования → первая нарушенная причина или `None`, если старт допустим.
 

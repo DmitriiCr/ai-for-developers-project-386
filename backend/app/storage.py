@@ -7,7 +7,7 @@
 
 import threading
 
-from app.generated.models import EventType
+from app.generated.models import Booking, EventType
 
 
 class Storage:
@@ -15,6 +15,7 @@ class Storage:
         self._lock = threading.Lock()
         # dict хранит порядок вставки, это и есть порядок создания.
         self._event_types: dict[str, EventType] = {}
+        self._bookings: list[Booking] = []
 
     def list_event_types(self) -> list[EventType]:
         """Снимок типов встреч в порядке создания."""
@@ -38,3 +39,13 @@ class Storage:
                 return False
             self._event_types[event_type.id] = event_type
             return True
+
+    def create_booking(self, booking: Booking) -> None:
+        """Сохранить бронирование под блокировкой хранилища.
+
+        Правила старта маршрут проверил до вызова. Пересечение с другими
+        бронированиями проверяется здесь же, под этой блокировкой
+        (docs/product-rules.md, «Ошибки API»); оно появится вместе с `slot_taken`.
+        """
+        with self._lock:
+            self._bookings.append(booking)
