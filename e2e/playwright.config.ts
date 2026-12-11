@@ -1,6 +1,7 @@
 import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
+import { E2E_NOW } from './reference.js'
 
 // Браузерные тесты против настоящего сервера: uvicorn из backend/tests/e2e_server.py
 // отдаёт API и сборку фронтенда. Сборку делает `mise run e2e` до запуска Playwright.
@@ -37,6 +38,9 @@ export default defineConfig({
       FRONTEND_DIST: fileURLToPath(new URL('../frontend/dist', import.meta.url)),
       // Пояс процесса сервера тоже не пояс владельца.
       TZ: 'Asia/Tokyo',
+      // Часы сервера застыли на опорном моменте: окно записи и прошедшие старты
+      // одни и те же в любой день прогона.
+      E2E_NOW,
     },
   },
 })
