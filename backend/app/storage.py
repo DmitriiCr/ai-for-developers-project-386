@@ -7,6 +7,7 @@
 
 import threading
 
+from app.booking_rules import slots_overlap
 from app.generated.models import Booking, EventType
 
 
@@ -45,12 +46,20 @@ class Storage:
         with self._lock:
             return list(self._bookings)
 
-    def create_booking(self, booking: Booking) -> None:
-        """Сохранить бронирование под блокировкой хранилища.
+    def create_booking(self, booking: Booking) -> bool:
+        """Сохранить бронирование, если его слот не пересекается с другими.
 
-        Правила старта маршрут проверил до вызова. Пересечение с другими
-        бронированиями проверяется здесь же, под этой блокировкой
-        (docs/product-rules.md, «Ошибки API»); оно появится вместе с `slot_taken`.
+        `True` — бронирование создано, `False` — слот пересекается с бронированием
+        любого типа встречи и хранилище не изменилось. Правила старта маршрут проверил
+        до вызова. Проверка пересечения и вставка идут под одной блокировкой: из
+        одновременных запросов на пересекающиеся слоты бронирование создаёт ровно один
+        (docs/product-rules.md, «Хранение данных», ADR 0003).
         """
         with self._lock:
+            if any(
+                slots_overlap(booking.start, booking.end, existing.start, existing.end)
+                for existing in self._bookings
+            ):
+                return False
             self._bookings.append(booking)
+            return True

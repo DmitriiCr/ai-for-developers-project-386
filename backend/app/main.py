@@ -157,7 +157,7 @@ START_RULE_MESSAGES: dict[ErrorCode, str] = {
     operation_id="Bookings_create",
     tags=["guest"],
     status_code=201,
-    responses=error_responses(422),
+    responses=error_responses(409, 422),
 )
 def create_booking(booking_request: BookingRequest, storage: StorageDep, now: NowDep) -> Booking:
     """Схема → тип встречи из тела → правила старта → хранилище (docs/product-rules.md,
@@ -179,7 +179,8 @@ def create_booking(booking_request: BookingRequest, storage: StorageDep, now: No
         guestName=booking_request.guestName,
         guestEmail=booking_request.guestEmail,
     )
-    storage.create_booking(booking)
+    if not storage.create_booking(booking):
+        raise ApiFailure(ErrorCode.slot_taken, "Слот пересекается с другим бронированием")
     return booking
 
 
