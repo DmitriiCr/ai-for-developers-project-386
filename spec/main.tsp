@@ -246,4 +246,10 @@ namespace Owner {
       | UnprocessableError
       | ApiError;
   }
+
+  @route("/bookings")
+  interface OwnerBookings {
+    /** Предстоящие встречи всех типов встреч по возрастанию старта. См. docs/product-rules.md, «Предстоящие встречи». */
+    @get list(): Booking[] | ApiError;
+  }
 }
