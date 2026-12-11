@@ -1,8 +1,9 @@
 """Ошибки API: одно тело `ApiError` у любой ошибки (docs/product-rules.md, «Ошибки API», ADR 0004).
 
 Ошибку правила продукта маршрут бросает исключением `ApiFailure` с кодом из контракта.
-Остальные ошибки (схема запроса, 404 и 405 роутера и статики, необработанное исключение)
-приводят к тому же телу обработчики из `install_error_handlers`.
+Остальные ошибки (схема запроса, 404 и 405 роутера, необработанное исключение)
+приводят к тому же телу обработчики из `install_error_handlers`. Только у путей `/api`:
+страницы и файлы фронтенда отвечают обычными ответами FastAPI (ADR 0001).
 """
 
 import logging
@@ -10,9 +11,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from starlette.exceptions import HTTPException
+from starlette.responses import Response
 
 from app.generated.models import ApiError, ErrorCode, FieldError
 
@@ -31,6 +34,14 @@ STATUS_BY_CODE: dict[ErrorCode, int] = {
     ErrorCode.method_not_allowed: 405,
     ErrorCode.internal_error: 500,
 }
+
+API_PREFIX = "/api"
+
+
+def is_api_path(path: str) -> bool:
+    """Путь принадлежит API: `/api` или `/api/...` (ADR 0001)."""
+    return path == API_PREFIX or path.startswith(API_PREFIX + "/")
+
 
 # Части `loc` ошибки Pydantic, которые называют место параметра, а не поле.
 _LOCATIONS = {"body", "query", "path", "header", "cookie"}
@@ -63,11 +74,13 @@ def error_response(
     *,
     fields: list[FieldError] | None = None,
     headers: Mapping[str, str] | None = None,
+    status: int | None = None,
 ) -> JSONResponse:
+    """Ответ `ApiError`; статус — по коду, если `status` не задан явно."""
     body = ApiError(code=code, message=message, fields=fields)
     return JSONResponse(
         body.model_dump(mode="json", exclude_none=True),
-        status_code=STATUS_BY_CODE[code],
+        status_code=STATUS_BY_CODE[code] if status is None else status,
         headers=headers,
     )
 
@@ -101,7 +114,9 @@ async def _on_validation_error(_request: Request, exc: RequestValidationError) -
     )
 
 
-async def _on_http_error(request: Request, exc: HTTPException) -> JSONResponse:
+async def _on_http_error(request: Request, exc: HTTPException) -> Response:
+    if not is_api_path(request.url.path):
+        return await http_exception_handler(request, exc)
     match exc.status_code:
         case 404:
             return error_response(ErrorCode.not_found, "Не найдено")
@@ -114,12 +129,23 @@ async def _on_http_error(request: Request, exc: HTTPException) -> JSONResponse:
         case 400:
             # FastAPI не смог прочитать тело (например, байты не в UTF-8): тело не JSON.
             return error_response(ErrorCode.validation_error, "Тело не JSON", fields=[])
+        case status if 400 <= status < 500:
+            # Запрос отклонён до правил продукта (например, 413): статус клиента сохраняется.
+            return error_response(
+                ErrorCode.validation_error,
+                f"Запрос отклонён: {exc.detail}",
+                fields=[],
+                headers=exc.headers,
+                status=status,
+            )
         case _:
             return await _on_unexpected_error(request, exc)
 
 
-async def _on_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+async def _on_unexpected_error(request: Request, exc: Exception) -> Response:
     logger.error("Необработанная ошибка: %s %s", request.method, request.url.path, exc_info=exc)
+    if not is_api_path(request.url.path):
+        return PlainTextResponse("Internal Server Error", status_code=500)
     return error_response(ErrorCode.internal_error, "Внутренняя ошибка сервера")
 
 

@@ -9,7 +9,8 @@ import logging
 from typing import Annotated, Any
 
 import pytest
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import AwareDatetime, BaseModel, Field
 
@@ -72,6 +73,15 @@ def probe_app(app: FastAPI) -> FastAPI:
         msg = "секретная подробность сбоя"
         raise RuntimeError(msg)
 
+    @app.get("/api/probe/http/{status}")
+    def probe_http(status: int) -> None:
+        raise HTTPException(status)
+
+    @app.get("/probe-page/crash")
+    def probe_page_crash() -> None:
+        msg = "сбой вне API"
+        raise RuntimeError(msg)
+
     return app
 
 
@@ -131,3 +141,25 @@ def test_unexpected_error_is_internal_error_and_logged(
     assert "секретная подробность сбоя" not in response.text
     logged = [record.exc_info[1] for record in caplog.records if record.exc_info]
     assert [str(exc) for exc in logged] == ["секретная подробность сбоя"]
+
+
+@pytest.mark.parametrize("status", [401, 413])
+def test_other_client_http_error_keeps_status_as_validation_error(
+    probe_app: FastAPI, caplog: pytest.LogCaptureFixture, status: int
+) -> None:
+    client = ContractClient(probe_app)
+
+    with caplog.at_level(logging.ERROR):
+        response = client.get(f"/api/probe/http/{status}")
+
+    assert_api_error(response, status, "validation_error", [])
+    assert caplog.records == []
+
+
+def test_crash_outside_api_is_plain_server_error(probe_app: FastAPI) -> None:
+    client = TestClient(probe_app, raise_server_exceptions=False)
+
+    response = client.get("/probe-page/crash")
+
+    assert response.status_code == 500
+    assert "internal_error" not in response.text

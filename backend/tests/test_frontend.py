@@ -55,6 +55,7 @@ def test_missing_asset_is_404_not_index_html(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.text != INDEX_HTML
+    assert "not_found" not in response.text  # тело ApiError только у путей /api (ADR 0001)
 
 
 @pytest.mark.parametrize("method", ["GET", "POST"])
@@ -86,4 +87,7 @@ def test_missing_build_folder_serves_api_only(tmp_path: Path) -> None:
     app = create_app(tmp_path / "missing")
 
     assert ContractClient(app).get("/api/event-types").json() == []
-    assert TestClient(app).get("/").status_code == 404
+    for path in ["/", "/book"]:
+        response = TestClient(app).get(path)
+        assert response.status_code == 404
+        assert "not_found" not in response.text

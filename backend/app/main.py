@@ -20,7 +20,13 @@ from app.booking_rules import (
     upcoming_bookings,
     window_days,
 )
-from app.errors import ApiFailure, error_responses, install_error_handlers
+from app.errors import (
+    API_PREFIX,
+    ApiFailure,
+    error_responses,
+    install_error_handlers,
+    is_api_path,
+)
 from app.generated.models import (
     Booking,
     BookingRequest,
@@ -35,7 +41,7 @@ from app.owner_time import to_utc
 from app.storage import Storage
 from app.wire_types import Day
 
-api = APIRouter(prefix="/api")
+api = APIRouter(prefix=API_PREFIX)
 
 
 def get_storage(request: Request) -> Storage:
@@ -235,8 +241,7 @@ class FrontendMount(Mount):
     """
 
     def matches(self, scope: Scope) -> tuple[Match, Scope]:
-        path = scope.get("path", "")
-        if path == "/api" or path.startswith("/api/"):
+        if is_api_path(scope.get("path", "")):
             return Match.NONE, {}
         return super().matches(scope)
 
