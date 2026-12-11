@@ -660,11 +660,15 @@ describe('Запись на слот', () => {
     guestEmail: 'anna@example.com',
   }
 
-  // Ответы API для страницы консультации; POST /api/bookings отвечает `book`.
-  function bookingApi(book: (body: BookingRequest) => Response) {
+  // Ответы API для страницы консультации; POST /api/bookings отвечает `book`,
+  // слоты понедельника — `mondaySlots` на момент запроса.
+  function bookingApi(
+    book: (body: BookingRequest) => Response,
+    mondaySlots: () => Slot[] = () => MONDAY_SLOTS,
+  ) {
     const responses = apiResponses({
       eventTypes: [CONSULTATION],
-      slots: (date) => (date === '2026-12-14' ? MONDAY_SLOTS : []),
+      slots: (date) => (date === '2026-12-14' ? mondaySlots() : []),
     })
     const bodies: BookingRequest[] = []
     const fetchMock = stubApi(async (path, request) => {
@@ -757,6 +761,55 @@ describe('Запись на слот', () => {
       expect(router.state.location.search).toBe('?date=2026-12-14')
     },
   )
+
+  // Слот заняли, пока гость заполнял форму: после 409 сервер его больше не отдаёт.
+  function slotTakenApi(left: Slot[]) {
+    let taken = false
+    return bookingApi(
+      () => {
+        taken = true
+        return Response.json({ code: 'slot_taken', message: 'Слот занят' }, { status: 409 })
+      },
+      () => (taken ? left : MONDAY_SLOTS),
+    )
+  }
+
+  it('при 409 говорит «Это время уже занято» и заново запрашивает слоты того же дня', async () => {
+    const { fetchMock } = slotTakenApi([MONDAY_SLOTS[0]])
+    const user = userEvent.setup()
+    const router = renderAt('/book/consultation?date=2026-12-14')
+
+    await chooseSlotAndFill(user, { name: 'Анна', email: 'anna@example.com' })
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Это время уже занято')
+    await waitFor(() => expect(screen.queryByRole('button', { name: '10:00' })).toBeNull())
+    const slots = await screen.findByRole('list', { name: 'Свободное время' })
+    expect(
+      within(slots)
+        .getAllByRole('button')
+        .map((slot) => slot.textContent),
+    ).toEqual(['09:00'])
+    expect(requestsTo(fetchMock, '/api/event-types/consultation/slots')).toHaveLength(2)
+    expect(screen.queryByRole('form', { name: 'Запись на звонок' })).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'понедельник, 14 декабря', pressed: true }),
+    ).toBeDefined()
+    expect(router.state.location.search).toBe('?date=2026-12-14')
+  })
+
+  it('при 409 без оставшихся слотов показывает текст пустого дня', async () => {
+    slotTakenApi([])
+    const user = userEvent.setup()
+    renderAt('/book/consultation?date=2026-12-14')
+
+    await chooseSlotAndFill(user, { name: 'Анна', email: 'anna@example.com' })
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    expect(await screen.findByText('На этот день свободного времени нет')).toBeDefined()
+    expect(screen.getByRole('alert').textContent).toBe('Это время уже занято')
+    expect(screen.queryByRole('list', { name: 'Свободное время' })).toBeNull()
+  })
 
   it('при validation_error показывает тексты у полей имени и email и сохраняет ввод', async () => {
     bookingApi(() =>

@@ -32,7 +32,9 @@ const NO_ERRORS: FormErrors = { fields: {} }
  * Форма записи на старт `start` (момент UTC) типа встречи `eventTypeId`.
  * После 201 вызывается `onBooked` с ответом сервера. Если сервер отклонил старт
  * кодом правила, вызывается `onStartUnavailable` с этим кодом: страница сама
- * показывает текст и запрашивает дни и слоты заново.
+ * показывает текст и запрашивает дни и слоты заново. Если слот заняли (409
+ * `slot_taken`), вызывается `onSlotTaken`: страница показывает текст и заново
+ * запрашивает слоты дня.
  */
 export function BookingForm({
   eventTypeId,
@@ -40,12 +42,14 @@ export function BookingForm({
   timeZone,
   onBooked,
   onStartUnavailable,
+  onSlotTaken,
 }: {
   eventTypeId: string
   start: string
   timeZone: string
   onBooked: (booking: Booking) => void
   onStartUnavailable: (code: ErrorCode) => void
+  onSlotTaken: () => void
 }) {
   const headingId = useId()
   const [guest, setGuest] = useState<Guest>({ guestName: '', guestEmail: '' })
@@ -66,6 +70,8 @@ export function BookingForm({
       })
       if (data !== undefined) {
         onBooked(data)
+      } else if (error.code === 'slot_taken') {
+        onSlotTaken()
       } else if (START_UNAVAILABLE_CODES.includes(error.code)) {
         onStartUnavailable(error.code)
       } else {

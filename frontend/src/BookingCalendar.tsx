@@ -46,6 +46,14 @@ export function BookingCalendar({
     setSlotsVersion((current) => current + 1)
   }
 
+  // Слот заняли, пока гость заполнял форму (409): гость видит текст и остаётся
+  // на том же дне, а слоты дня запрашиваются заново. Если их не осталось, DaySlots
+  // показывает текст пустого дня.
+  function slotTaken() {
+    setNotice(errorText('slot_taken'))
+    setSlotsVersion((current) => current + 1)
+  }
+
   function selectDay(date: string) {
     setNotice(undefined)
     setSearchParams({ [DATE_PARAM]: date })
@@ -101,6 +109,7 @@ export function BookingCalendar({
               onOutsideWindow={deselectDayOutsideWindow}
               onBooked={onBooked}
               onStartUnavailable={startUnavailable}
+              onSlotTaken={slotTaken}
             />
           )}
         </>

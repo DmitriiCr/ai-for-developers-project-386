@@ -24,7 +24,7 @@ type DaySlotsState =
  * пересоздаётся с новым днём и когда слоты нужно запросить заново.
  * `onOutsideWindow` вызывается, если день вышел из окна записи, пока страница
  * была открыта: календарь тогда сам обновляет дни и снимает выбор дня.
- * `onBooked` и `onStartUnavailable` — исходы отправки формы (см. `BookingForm`).
+ * `onBooked`, `onStartUnavailable` и `onSlotTaken` — исходы отправки формы (см. `BookingForm`).
  */
 export function DaySlots({
   eventTypeId,
@@ -32,12 +32,14 @@ export function DaySlots({
   onOutsideWindow,
   onBooked,
   onStartUnavailable,
+  onSlotTaken,
 }: {
   eventTypeId: string
   date: string
   onOutsideWindow: () => void
   onBooked: (booking: Booking) => void
   onStartUnavailable: (code: ErrorCode) => void
+  onSlotTaken: () => void
 }) {
   const state = useDaySlots(eventTypeId, date, onOutsideWindow)
   const profile = useOwnerProfile()
@@ -92,6 +94,7 @@ export function DaySlots({
               timeZone={profile.profile.timeZone}
               onBooked={onBooked}
               onStartUnavailable={onStartUnavailable}
+              onSlotTaken={onSlotTaken}
             />
           )}
         </>
