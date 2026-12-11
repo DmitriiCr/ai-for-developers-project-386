@@ -518,7 +518,9 @@ describe('Слоты выбранного дня', () => {
 
     expect(await screen.findByRole('list', { name: 'Свободное время' })).toBeDefined()
     expect(slotTimes()).toEqual(['09:00', '09:15', '17:00'])
-    expect(screen.getByText('Время по поясу владельца: Москва (GMT+3)')).toBeDefined()
+    expect(
+      screen.getByText('Время по поясу владельца: Москва, стандартное время (GMT+3)'),
+    ).toBeDefined()
     expect(slotRequests(fetchMock)).toEqual(['2026-12-14'])
   })
 
@@ -700,7 +702,9 @@ describe('Запись на слот', () => {
 
     expect(screen.getByRole('button', { name: '10:00', pressed: true })).toBeDefined()
     const form = screen.getByRole('form', { name: 'Запись на звонок' })
-    expect(within(form).getByText('понедельник, 14 декабря, 10:00, Москва (GMT+3)')).toBeDefined()
+    expect(
+      within(form).getByText('понедельник, 14 декабря, 10:00, Москва, стандартное время (GMT+3)'),
+    ).toBeDefined()
     expect(within(form).getByRole('textbox', { name: 'Имя' })).toBeDefined()
     expect(within(form).getByRole('textbox', { name: 'Email' })).toBeDefined()
   })
@@ -727,7 +731,9 @@ describe('Запись на слот', () => {
     ])
     expect(within(confirmation).getByText('Консультация')).toBeDefined()
     expect(within(confirmation).getByText('понедельник, 14 декабря')).toBeDefined()
-    expect(within(confirmation).getByText('10:00–11:00, Москва (GMT+3)')).toBeDefined()
+    expect(
+      within(confirmation).getByText('10:00–11:00, Москва, стандартное время (GMT+3)'),
+    ).toBeDefined()
     expect(within(confirmation).getByText('Анна К.')).toBeDefined()
     expect(within(confirmation).getByText('anna@example.com')).toBeDefined()
     expect(screen.getByRole('link', { name: 'В каталог типов встреч' }).getAttribute('href')).toBe(
@@ -958,12 +964,12 @@ describe('Предстоящие встречи', () => {
     expect(meetings()).toHaveLength(2)
     expect(within(first).getByText('Консультация')).toBeDefined()
     expect(within(first).getByText('пятница, 11 декабря')).toBeDefined()
-    expect(within(first).getByText('10:00–11:00, Москва (GMT+3)')).toBeDefined()
+    expect(within(first).getByText('10:00–11:00, Москва, стандартное время (GMT+3)')).toBeDefined()
     expect(within(first).getByText('Анна')).toBeDefined()
     expect(within(first).getByText('anna@example.com')).toBeDefined()
     expect(within(second).getByText('Короткий звонок')).toBeDefined()
     expect(within(second).getByText('понедельник, 14 декабря')).toBeDefined()
-    expect(within(second).getByText('17:30–18:00, Москва (GMT+3)')).toBeDefined()
+    expect(within(second).getByText('17:30–18:00, Москва, стандартное время (GMT+3)')).toBeDefined()
     expect(within(second).getByText('Борис')).toBeDefined()
     expect(within(second).getByText('boris@example.com')).toBeDefined()
     expect(requestsTo(fetchMock, '/api/owner/bookings')).toHaveLength(1)
