@@ -31,6 +31,7 @@ from app.generated.models import (
     Booking,
     BookingRequest,
     BookingWindowDay,
+    BookingWindowDays,
     ErrorCode,
     EventType,
     OwnerProfile,
@@ -113,14 +114,16 @@ def get_event_type(event_type_id: EventTypeIdPath, storage: StorageDep) -> Event
 )
 def list_booking_window_days(
     event_type_id: EventTypeIdPath, storage: StorageDep, now: NowDep
-) -> list[BookingWindowDay]:
+) -> BookingWindowDays:
     event_type = event_type_from_path(event_type_id, storage)
-    return [
-        BookingWindowDay(date=day, hasFreeSlots=has_free_slots)
-        for day, has_free_slots in window_days(
-            event_type.durationMinutes, now, storage.list_bookings()
-        )
-    ]
+    return BookingWindowDays(
+        [
+            BookingWindowDay(date=day, hasFreeSlots=has_free_slots)
+            for day, has_free_slots in window_days(
+                event_type.durationMinutes, now, storage.list_bookings()
+            )
+        ]
+    )
 
 
 @api.get(

@@ -38,8 +38,16 @@ def response(method: str, path: str, status: int, body: object) -> Response:
     return Response(status, json=body, request=Request(method, f"http://testserver{path}"))
 
 
+DAYS_PATH = "/api/event-types/consultation/days"
+
+
+def window_days(count: int) -> list[dict[str, Any]]:
+    return [{"date": f"2026-12-{day:02}", "hasFreeSlots": True} for day in range(1, count + 1)]
+
+
 def test_contract_check_accepts_declared_status_and_body() -> None:
     check_response(response("GET", "/api/event-types", 200, []))
+    check_response(response("GET", DAYS_PATH, 200, window_days(14)))
     check_response(
         response("GET", "/api/event-types", 500, {"code": "internal_error", "message": "x"})
     )
@@ -55,6 +63,8 @@ def test_contract_check_accepts_declared_status_and_body() -> None:
         ),
         pytest.param("GET", "/api/nope", 404, {"detail": "Not Found"}, id="unknown-path"),
         pytest.param("GET", "/api/nope", 200, [], id="success-off-contract"),
+        pytest.param("GET", DAYS_PATH, 200, window_days(13), id="thirteen-window-days"),
+        pytest.param("GET", DAYS_PATH, 200, window_days(15), id="fifteen-window-days"),
     ],
 )
 def test_contract_check_rejects_response_off_contract(

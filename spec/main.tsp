@@ -56,6 +56,11 @@ model BookingWindowDay {
   hasFreeSlots: boolean;
 }
 
+/** Все дни окна записи по возрастанию. См. docs/product-rules.md, «Окно записи». */
+@minItems(14)
+@maxItems(14)
+model BookingWindowDays is BookingWindowDay[];
+
 /** Свободный старт дня для одного типа встречи. См. docs/product-rules.md, «Показ слотов». */
 model Slot {
   /** Момент старта в UTC. См. docs/product-rules.md, «Время и часовой пояс». */
@@ -171,7 +176,7 @@ interface EventTypes {
   @get
   @route("{eventTypeId}/days")
   listDays(@path eventTypeId: EventType.id):
-    | BookingWindowDay[]
+    | BookingWindowDays
     | NotFoundError
     | UnprocessableError
     | ApiError;

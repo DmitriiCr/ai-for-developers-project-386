@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, Field, StrictBool, StrictInt, StrictStr
+from pydantic import AwareDatetime, BaseModel, Field, RootModel, StrictBool, StrictInt, StrictStr
 
 from app.wire_types import Moment
 
@@ -103,6 +103,17 @@ class BookingWindowDay(BaseModel):
         StrictBool,
         Field(
             description="Есть ли в этот день свободные старты для типа встречи. См. docs/product-rules.md, «Показ слотов»."
+        ),
+    ]
+
+
+class BookingWindowDays(RootModel[list[BookingWindowDay]]):
+    root: Annotated[
+        list[BookingWindowDay],
+        Field(
+            description="Все дни окна записи по возрастанию. См. docs/product-rules.md, «Окно записи».",
+            max_length=14,
+            min_length=14,
         ),
     ]
 

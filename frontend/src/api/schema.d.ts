@@ -201,6 +201,8 @@ export interface components {
             /** @description Есть ли в этот день свободные старты для типа встречи. См. docs/product-rules.md, «Показ слотов». */
             hasFreeSlots: boolean;
         };
+        /** @description Все дни окна записи по возрастанию. См. docs/product-rules.md, «Окно записи». */
+        BookingWindowDays: components["schemas"]["BookingWindowDay"][];
         /**
          * @description Код ошибки API. Статус и условия каждого кода — в docs/product-rules.md, «Ошибки API».
          * @enum {string}
@@ -400,7 +402,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BookingWindowDay"][];
+                    "application/json": components["schemas"]["BookingWindowDays"];
                 };
             };
             /** @description Ошибка 404: сущности с идентификатором из пути нет. См. docs/product-rules.md, «Ошибки API». */
