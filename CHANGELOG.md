@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/DmitriiCr/ai-for-developers-project-386/compare/v1.0.0...v1.1.0) (2026-12-11)
+
+
+### Features
+
+* запись на звонок по спецификации ([#36](https://github.com/DmitriiCr/ai-for-developers-project-386/issues/36)) ([#49](https://github.com/DmitriiCr/ai-for-developers-project-386/issues/49)) ([6df3581](https://github.com/DmitriiCr/ai-for-developers-project-386/commit/6df35817478b14b17dd5bd58820a49179aeecde2))
+
 ## 1.0.0 (2026-12-09)
 
 
