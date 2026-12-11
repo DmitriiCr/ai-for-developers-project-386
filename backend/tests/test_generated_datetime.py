@@ -36,7 +36,8 @@ OPENAPI_FRAGMENT = {
 @pytest.fixture(scope="module")
 def meeting_model(tmp_path_factory: pytest.TempPathFactory) -> type[BaseModel]:
     output = tmp_path_factory.mktemp("generated") / "models.py"
-    config = load_pyproject_config(BACKEND_DIR, overrides={"output": output})
+    # Замены типов полей контракта (`type-overrides`) к фрагменту не относятся.
+    config = load_pyproject_config(BACKEND_DIR, overrides={"output": output, "type_overrides": {}})
     generate(OPENAPI_FRAGMENT, config=config)
 
     spec = importlib.util.spec_from_file_location("generated_fragment_models", output)

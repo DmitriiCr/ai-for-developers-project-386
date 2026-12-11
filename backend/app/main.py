@@ -1,6 +1,6 @@
 import os
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path, PurePath
 from typing import Annotated
 from uuid import uuid4
@@ -33,6 +33,7 @@ from app.generated.models import (
 from app.owner_profile import OWNER_PROFILE
 from app.owner_time import to_utc
 from app.storage import Storage
+from app.wire_types import Day
 
 api = APIRouter(prefix="/api")
 
@@ -124,7 +125,7 @@ def list_booking_window_days(
 )
 def list_day_slots(
     event_type_id: EventTypeIdPath,
-    day: Annotated[date, Query(alias="date")],
+    day: Annotated[Day, Query(alias="date")],
     storage: StorageDep,
     now: NowDep,
 ) -> list[Slot]:

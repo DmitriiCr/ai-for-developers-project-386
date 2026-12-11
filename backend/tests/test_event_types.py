@@ -98,6 +98,23 @@ def test_violations_in_several_fields_are_one_validation_error(client: ContractC
     assert client.get("/api/event-types").json() == []
 
 
+@pytest.mark.parametrize("duration", ["60", 60.0, True])
+def test_duration_not_a_json_integer_is_validation_error(
+    client: ContractClient, duration: object
+) -> None:
+    response = create(client, CONSULTATION | {"durationMinutes": duration})
+
+    assert_api_error(response, 422, "validation_error", ["durationMinutes"])
+    assert client.get("/api/event-types").json() == []
+
+
+@pytest.mark.parametrize("field", ["id", "title", "description"])
+def test_text_field_given_a_number_is_validation_error(client: ContractClient, field: str) -> None:
+    response = create(client, CONSULTATION | {field: 1})
+
+    assert_api_error(response, 422, "validation_error", [field])
+
+
 def test_same_id_sent_concurrently_creates_exactly_one_event_type(
     client: ContractClient,
 ) -> None:

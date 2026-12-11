@@ -5,7 +5,9 @@ from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field, StrictBool, StrictInt, StrictStr
+
+from app.wire_types import Moment
 
 
 class Booking(BaseModel):
@@ -16,7 +18,7 @@ class Booking(BaseModel):
         ),
     ]
     eventTypeId: Annotated[
-        str,
+        StrictStr,
         Field(
             description="Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».",
             max_length=64,
@@ -37,7 +39,7 @@ class Booking(BaseModel):
         ),
     ]
     guestName: Annotated[
-        str,
+        StrictStr,
         Field(
             description="Имя гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование».",
             max_length=100,
@@ -46,7 +48,7 @@ class Booking(BaseModel):
         ),
     ]
     guestEmail: Annotated[
-        str,
+        StrictStr,
         Field(
             description="Email гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование».",
             max_length=254,
@@ -57,7 +59,7 @@ class Booking(BaseModel):
 
 class BookingRequest(BaseModel):
     eventTypeId: Annotated[
-        str,
+        StrictStr,
         Field(
             description="Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».",
             max_length=64,
@@ -66,13 +68,13 @@ class BookingRequest(BaseModel):
         ),
     ]
     start: Annotated[
-        AwareDatetime,
+        Moment,
         Field(
             description="Момент старта с любым смещением. См. docs/product-rules.md, «Время и часовой пояс»."
         ),
     ]
     guestName: Annotated[
-        str,
+        StrictStr,
         Field(
             description="Имя гостя; не из одних пробелов. См. docs/product-rules.md, «Бронирование».",
             max_length=100,
@@ -81,7 +83,7 @@ class BookingRequest(BaseModel):
         ),
     ]
     guestEmail: Annotated[
-        str,
+        StrictStr,
         Field(
             description="Email гостя. См. docs/product-rules.md, «Бронирование».",
             max_length=254,
@@ -98,7 +100,7 @@ class BookingWindowDay(BaseModel):
         ),
     ]
     hasFreeSlots: Annotated[
-        bool,
+        StrictBool,
         Field(
             description="Есть ли в этот день свободные старты для типа встречи. См. docs/product-rules.md, «Показ слотов»."
         ),
@@ -121,7 +123,7 @@ class ErrorCode(StrEnum):
 
 class EventType(BaseModel):
     id: Annotated[
-        str,
+        StrictStr,
         Field(
             description="Идентификатор типа встречи, его задаёт владелец. См. docs/product-rules.md, «Типы встреч владельца».",
             max_length=64,
@@ -130,7 +132,7 @@ class EventType(BaseModel):
         ),
     ]
     title: Annotated[
-        str,
+        StrictStr,
         Field(
             description="Название, которое гость видит в Каталоге типов встреч; не из одних пробелов. См. docs/product-rules.md, «Типы встреч владельца».",
             max_length=100,
@@ -139,14 +141,14 @@ class EventType(BaseModel):
         ),
     ]
     description: Annotated[
-        str,
+        StrictStr,
         Field(
             description="Описание для гостя, может быть пустым. См. docs/product-rules.md, «Типы встреч владельца».",
             max_length=1000,
         ),
     ]
     durationMinutes: Annotated[
-        int,
+        StrictInt,
         Field(
             description="Длительность в минутах. См. docs/product-rules.md, «Рабочие часы, шаг сетки и длительность».",
             ge=15,
@@ -157,16 +159,17 @@ class EventType(BaseModel):
 
 
 class FieldError(BaseModel):
-    field: Annotated[str, Field(description="Имя поля или параметра запроса.")]
-    message: Annotated[str, Field(description="Текст для разработчика.")]
+    field: Annotated[StrictStr, Field(description="Имя поля или параметра запроса.")]
+    message: Annotated[StrictStr, Field(description="Текст для разработчика.")]
 
 
 class OwnerProfile(BaseModel):
     name: Annotated[
-        str, Field(description="Имя владельца в именительном падеже, его показывает шапка гостя.")
+        StrictStr,
+        Field(description="Имя владельца в именительном падеже, его показывает шапка гостя."),
     ]
     timeZone: Annotated[
-        str,
+        StrictStr,
         Field(
             description="Пояс владельца, IANA-имя. См. docs/product-rules.md, «Время и часовой пояс»."
         ),
@@ -185,7 +188,7 @@ class Slot(BaseModel):
 class ApiError(BaseModel):
     code: Annotated[ErrorCode, Field(description="Код ошибки, по нему интерфейс выбирает текст.")]
     message: Annotated[
-        str, Field(description="Текст для разработчика, интерфейс его не показывает.")
+        StrictStr, Field(description="Текст для разработчика, интерфейс его не показывает.")
     ]
     fields: Annotated[
         list[FieldError] | None, Field(description="Нарушения схемы, только у `validation_error`.")

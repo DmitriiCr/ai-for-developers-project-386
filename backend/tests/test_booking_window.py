@@ -129,10 +129,20 @@ def test_slots_window_moves_at_owner_midnight(
     assert_api_error(response, 422, "outside_booking_window")
 
 
-def test_slots_date_not_a_date_is_validation_error(
-    client: ContractClient, consultation: str
+@pytest.mark.parametrize(
+    "day",
+    [
+        "2026-13-01",
+        "2026-12-14T00:00:00",  # момент, а не дата
+        "2026-12-14T00:00:00Z",
+        "1797033600",  # unix-время полуночи 2026-12-14 UTC
+        "20261214",
+    ],
+)
+def test_slots_date_not_yyyy_mm_dd_is_validation_error(
+    client: ContractClient, consultation: str, day: str
 ) -> None:
-    response = client.get(f"/api/event-types/{consultation}/slots", params={"date": "2026-13-01"})
+    response = client.get(f"/api/event-types/{consultation}/slots", params={"date": day})
 
     assert_api_error(response, 422, "validation_error", ["date"])
 

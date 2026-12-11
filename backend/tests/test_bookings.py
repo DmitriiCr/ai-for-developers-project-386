@@ -128,3 +128,23 @@ def test_schema_violations_are_reported_together(client: ContractClient, consult
     )
 
     assert_api_error(response, 422, "validation_error", ["start", "guestName", "guestEmail"])
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        1797058800,  # unix-время числом, а не строка
+        1797058800.0,
+        "1797058800",  # unix-время строкой
+        "2026-12-11 07:00:00Z",  # пробел вместо T
+        "2026-12-11T07:00Z",  # без секунд
+    ],
+)
+def test_start_not_rfc3339_string_is_validation_error(
+    client: ContractClient, consultation: str, start: object
+) -> None:
+    body = booking(consultation, "2026-12-11T07:00:00Z") | {"start": start}
+    response = client.post("/api/bookings", json=body)
+
+    assert_api_error(response, 422, "validation_error", ["start"])
+    assert client.get("/api/owner/bookings").json() == []
