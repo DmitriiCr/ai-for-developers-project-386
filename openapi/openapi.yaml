@@ -9,6 +9,39 @@ tags:
   - name: owner
   - name: guest
 paths:
+  /api/bookings:
+    post:
+      operationId: Bookings_create
+      description: 'Забронировать слот: 422 `validation_error`, `event_type_not_found`, `outside_booking_window`, `start_in_past`, `start_off_grid`, `outside_working_hours`. См. docs/product-rules.md, «Бронирование».'
+      parameters: []
+      responses:
+        '201':
+          description: 'Ответ 201: ресурс создан, в теле — он сам.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '422':
+          description: 'Ошибка 422: данные не проходят схему или правило продукта. См. docs/product-rules.md, «Ошибки API».'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - guest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingRequest'
+        description: Тип встречи, старт, имя и email гостя.
   /api/event-types:
     get:
       operationId: EventTypes_list
@@ -246,6 +279,76 @@ components:
             $ref: '#/components/schemas/FieldError'
           description: Нарушения схемы, только у `validation_error`.
       description: Тело любой ошибки API. См. docs/product-rules.md, «Ошибки API».
+    Booking:
+      type: object
+      required:
+        - id
+        - eventTypeId
+        - start
+        - end
+        - guestName
+        - guestEmail
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Идентификатор бронирования, его создаёт сервер. См. docs/product-rules.md, «Бронирование».
+        eventTypeId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          description: Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».
+        start:
+          type: string
+          format: date-time
+          description: Момент старта в UTC. См. docs/product-rules.md, «Время и часовой пояс».
+        end:
+          type: string
+          format: date-time
+          description: 'Момент конца в UTC: старт плюс длительность типа встречи. См. docs/product-rules.md, «Бронирование».'
+        guestName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+          description: Имя гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование».
+        guestEmail:
+          type: string
+          maxLength: 254
+          pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+          description: Email гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование».
+      description: Бронирование слота гостем. См. docs/product-rules.md, «Бронирование».
+    BookingRequest:
+      type: object
+      required:
+        - eventTypeId
+        - start
+        - guestName
+        - guestEmail
+      properties:
+        eventTypeId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          description: Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».
+        start:
+          type: string
+          format: date-time
+          description: Момент старта с любым смещением. См. docs/product-rules.md, «Время и часовой пояс».
+        guestName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+          description: Имя гостя; не из одних пробелов. См. docs/product-rules.md, «Бронирование».
+        guestEmail:
+          type: string
+          maxLength: 254
+          pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+          description: Email гостя. См. docs/product-rules.md, «Бронирование».
+      description: Запрос гостя на бронирование слота. См. docs/product-rules.md, «Бронирование».
     BookingWindowDay:
       type: object
       required:

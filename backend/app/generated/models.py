@@ -3,8 +3,91 @@
 from datetime import date as date_aliased
 from enum import StrEnum
 from typing import Annotated
+from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field
+
+
+class Booking(BaseModel):
+    id: Annotated[
+        UUID,
+        Field(
+            description="Идентификатор бронирования, его создаёт сервер. См. docs/product-rules.md, «Бронирование»."
+        ),
+    ]
+    eventTypeId: Annotated[
+        str,
+        Field(
+            description="Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».",
+            max_length=64,
+            min_length=1,
+            pattern="^[a-z0-9]+(-[a-z0-9]+)*$",
+        ),
+    ]
+    start: Annotated[
+        AwareDatetime,
+        Field(
+            description="Момент старта в UTC. См. docs/product-rules.md, «Время и часовой пояс»."
+        ),
+    ]
+    end: Annotated[
+        AwareDatetime,
+        Field(
+            description="Момент конца в UTC: старт плюс длительность типа встречи. См. docs/product-rules.md, «Бронирование»."
+        ),
+    ]
+    guestName: Annotated[
+        str,
+        Field(
+            description="Имя гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование».",
+            max_length=100,
+            min_length=1,
+            pattern="\\S",
+        ),
+    ]
+    guestEmail: Annotated[
+        str,
+        Field(
+            description="Email гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование».",
+            max_length=254,
+            pattern="^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+        ),
+    ]
+
+
+class BookingRequest(BaseModel):
+    eventTypeId: Annotated[
+        str,
+        Field(
+            description="Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца».",
+            max_length=64,
+            min_length=1,
+            pattern="^[a-z0-9]+(-[a-z0-9]+)*$",
+        ),
+    ]
+    start: Annotated[
+        AwareDatetime,
+        Field(
+            description="Момент старта с любым смещением. См. docs/product-rules.md, «Время и часовой пояс»."
+        ),
+    ]
+    guestName: Annotated[
+        str,
+        Field(
+            description="Имя гостя; не из одних пробелов. См. docs/product-rules.md, «Бронирование».",
+            max_length=100,
+            min_length=1,
+            pattern="\\S",
+        ),
+    ]
+    guestEmail: Annotated[
+        str,
+        Field(
+            description="Email гостя. См. docs/product-rules.md, «Бронирование».",
+            max_length=254,
+            pattern="^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+        ),
+    ]
 
 
 class BookingWindowDay(BaseModel):

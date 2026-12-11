@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Забронировать слот: 422 `validation_error`, `event_type_not_found`, `outside_booking_window`, `start_in_past`, `start_off_grid`, `outside_working_hours`. См. docs/product-rules.md, «Бронирование». */
+        post: operations["Bookings_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/event-types": {
         parameters: {
             query?: never;
@@ -119,6 +136,44 @@ export interface components {
             /** @description Нарушения схемы, только у `validation_error`. */
             fields?: components["schemas"]["FieldError"][];
         };
+        /** @description Бронирование слота гостем. См. docs/product-rules.md, «Бронирование». */
+        Booking: {
+            /**
+             * Format: uuid
+             * @description Идентификатор бронирования, его создаёт сервер. См. docs/product-rules.md, «Бронирование».
+             */
+            id: string;
+            /** @description Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца». */
+            eventTypeId: string;
+            /**
+             * Format: date-time
+             * @description Момент старта в UTC. См. docs/product-rules.md, «Время и часовой пояс».
+             */
+            start: string;
+            /**
+             * Format: date-time
+             * @description Момент конца в UTC: старт плюс длительность типа встречи. См. docs/product-rules.md, «Бронирование».
+             */
+            end: string;
+            /** @description Имя гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование». */
+            guestName: string;
+            /** @description Email гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование». */
+            guestEmail: string;
+        };
+        /** @description Запрос гостя на бронирование слота. См. docs/product-rules.md, «Бронирование». */
+        BookingRequest: {
+            /** @description Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца». */
+            eventTypeId: string;
+            /**
+             * Format: date-time
+             * @description Момент старта с любым смещением. См. docs/product-rules.md, «Время и часовой пояс».
+             */
+            start: string;
+            /** @description Имя гостя; не из одних пробелов. См. docs/product-rules.md, «Бронирование». */
+            guestName: string;
+            /** @description Email гостя. См. docs/product-rules.md, «Бронирование». */
+            guestEmail: string;
+        };
         /** @description День окна записи для одного типа встречи. См. docs/product-rules.md, «Окно записи». */
         BookingWindowDay: {
             /**
@@ -179,6 +234,49 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    Bookings_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Тип встречи, старт, имя и email гостя. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingRequest"];
+            };
+        };
+        responses: {
+            /** @description Ответ 201: ресурс создан, в теле — он сам. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            /** @description Ошибка 422: данные не проходят схему или правило продукта. См. docs/product-rules.md, «Ошибки API». */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description An unexpected error response. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     EventTypes_list: {
         parameters: {
             query?: never;

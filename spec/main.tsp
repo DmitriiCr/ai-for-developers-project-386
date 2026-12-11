@@ -62,6 +62,48 @@ model Slot {
   start: utcDateTime;
 }
 
+/** Запрос гостя на бронирование слота. См. docs/product-rules.md, «Бронирование». */
+model BookingRequest {
+  /** Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца». */
+  eventTypeId: EventType.id;
+
+  /** Момент старта с любым смещением. См. docs/product-rules.md, «Время и часовой пояс». */
+  start: utcDateTime;
+
+  /** Имя гостя; не из одних пробелов. См. docs/product-rules.md, «Бронирование». */
+  @minLength(1)
+  @maxLength(100)
+  @pattern("\\S")
+  guestName: string;
+
+  /** Email гостя. См. docs/product-rules.md, «Бронирование». */
+  @maxLength(254)
+  @pattern("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+  guestEmail: string;
+}
+
+/** Бронирование слота гостем. См. docs/product-rules.md, «Бронирование». */
+model Booking {
+  /** Идентификатор бронирования, его создаёт сервер. См. docs/product-rules.md, «Бронирование». */
+  @format("uuid")
+  id: string;
+
+  /** Идентификатор типа встречи. См. docs/product-rules.md, «Типы встреч владельца». */
+  eventTypeId: EventType.id;
+
+  /** Момент старта в UTC. См. docs/product-rules.md, «Время и часовой пояс». */
+  start: utcDateTime;
+
+  /** Момент конца в UTC: старт плюс длительность типа встречи. См. docs/product-rules.md, «Бронирование». */
+  end: utcDateTime;
+
+  /** Имя гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование». */
+  guestName: BookingRequest.guestName;
+
+  /** Email гостя, как он его ввёл. См. docs/product-rules.md, «Бронирование». */
+  guestEmail: BookingRequest.guestEmail;
+}
+
 /** Код ошибки API. Статус и условия каждого кода — в docs/product-rules.md, «Ошибки API». */
 enum ErrorCode {
   validation_error,
@@ -144,6 +186,19 @@ interface EventTypes {
   listSlots(@path eventTypeId: EventType.id, @query date: plainDate):
     | Slot[]
     | NotFoundError
+    | UnprocessableError
+    | ApiError;
+}
+
+@route("/api/bookings")
+@tag("guest")
+interface Bookings {
+  /**
+   * Забронировать слот: 422 `validation_error`, `event_type_not_found`, `outside_booking_window`, `start_in_past`, `start_off_grid`, `outside_working_hours`. См. docs/product-rules.md, «Бронирование».
+   * @param booking Тип встречи, старт, имя и email гостя.
+   */
+  @post create(@body booking: BookingRequest):
+    | Created<Booking>
     | UnprocessableError
     | ApiError;
 }
