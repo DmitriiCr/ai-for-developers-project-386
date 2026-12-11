@@ -9,6 +9,8 @@ type EventType = components['schemas']['EventType']
 type OwnerProfile = components['schemas']['OwnerProfile']
 type BookingWindowDay = components['schemas']['BookingWindowDay']
 type Slot = components['schemas']['Slot']
+type Booking = components['schemas']['Booking']
+type BookingRequest = components['schemas']['BookingRequest']
 
 const PROFILE: OwnerProfile = { name: 'Дмитрий', timeZone: 'Europe/Moscow' }
 
@@ -628,6 +630,184 @@ describe('Слоты выбранного дня', () => {
     expect(screen.queryByRole('list', { name: 'Свободное время' })).toBeNull()
     expect(screen.queryByText('09:00')).toBeNull()
     expect(screen.queryByText(/Москва/)).toBeNull()
+  })
+})
+
+describe('Запись на слот', () => {
+  const CONSULTATION: EventType = {
+    id: 'consultation',
+    title: 'Консультация',
+    description: '',
+    durationMinutes: 60,
+  }
+
+  // Понедельник 2026-12-14: 09:00 и 10:00 по Москве.
+  const MONDAY_SLOTS: Slot[] = [
+    { start: '2026-12-14T06:00:00Z' },
+    { start: '2026-12-14T07:00:00Z' },
+  ]
+
+  const BOOKED: Booking = {
+    id: '6f1c2b7e-0d3a-4a51-9a8e-3c1f2d4b5a60',
+    eventTypeId: 'consultation',
+    start: '2026-12-14T07:00:00Z',
+    end: '2026-12-14T08:00:00Z',
+    guestName: 'Анна',
+    guestEmail: 'anna@example.com',
+  }
+
+  // Ответы API для страницы консультации; POST /api/bookings отвечает `book`.
+  function bookingApi(book: (body: BookingRequest) => Response) {
+    const responses = apiResponses({
+      eventTypes: [CONSULTATION],
+      slots: (date) => (date === '2026-12-14' ? MONDAY_SLOTS : []),
+    })
+    const bodies: BookingRequest[] = []
+    const fetchMock = stubApi(async (path, request) => {
+      if (path === '/api/bookings' && request.method === 'POST') {
+        const body = (await request.json()) as BookingRequest
+        bodies.push(body)
+        return book(body)
+      }
+      return responses(path, request)
+    })
+    return { fetchMock, bodies }
+  }
+
+  async function chooseSlotAndFill(
+    user: ReturnType<typeof userEvent.setup>,
+    { name, email }: { name: string; email: string },
+  ) {
+    await user.click(await screen.findByRole('button', { name: '10:00' }))
+    await user.type(screen.getByRole('textbox', { name: 'Имя' }), name)
+    await user.type(screen.getByRole('textbox', { name: 'Email' }), email)
+  }
+
+  it('выбор старта открывает форму имени и email с выбранным временем', async () => {
+    bookingApi(() => Response.json(BOOKED, { status: 201 }))
+    const user = userEvent.setup()
+    renderAt('/book/consultation?date=2026-12-14')
+
+    await user.click(await screen.findByRole('button', { name: '10:00' }))
+
+    expect(screen.getByRole('button', { name: '10:00', pressed: true })).toBeDefined()
+    const form = screen.getByRole('form', { name: 'Запись на звонок' })
+    expect(within(form).getByText('понедельник, 14 декабря, 10:00, Москва (GMT+3)')).toBeDefined()
+    expect(within(form).getByRole('textbox', { name: 'Имя' })).toBeDefined()
+    expect(within(form).getByRole('textbox', { name: 'Email' })).toBeDefined()
+  })
+
+  it('после записи показывает подтверждение с данными из ответа и ссылкой в каталог', async () => {
+    // Подтверждение берёт данные из ответа сервера, а не из формы.
+    const { bodies } = bookingApi(() =>
+      Response.json({ ...BOOKED, guestName: 'Анна К.' }, { status: 201 }),
+    )
+    const user = userEvent.setup()
+    renderAt('/book/consultation?date=2026-12-14')
+
+    await chooseSlotAndFill(user, { name: 'Анна', email: 'anna@example.com' })
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    const confirmation = await screen.findByRole('region', { name: 'Вы записаны' })
+    expect(bodies).toEqual([
+      {
+        eventTypeId: 'consultation',
+        start: '2026-12-14T07:00:00Z',
+        guestName: 'Анна',
+        guestEmail: 'anna@example.com',
+      },
+    ])
+    expect(within(confirmation).getByText('Консультация')).toBeDefined()
+    expect(within(confirmation).getByText('понедельник, 14 декабря')).toBeDefined()
+    expect(within(confirmation).getByText('10:00–11:00, Москва (GMT+3)')).toBeDefined()
+    expect(within(confirmation).getByText('Анна К.')).toBeDefined()
+    expect(within(confirmation).getByText('anna@example.com')).toBeDefined()
+    expect(screen.getByRole('link', { name: 'В каталог типов встреч' }).getAttribute('href')).toBe(
+      '/book',
+    )
+    expect(screen.queryByRole('list', { name: 'Дни окна записи' })).toBeNull()
+    expect(screen.queryByRole('form', { name: 'Запись на звонок' })).toBeNull()
+  })
+
+  it.each(['outside_booking_window', 'start_in_past', 'start_off_grid', 'outside_working_hours'])(
+    'при отказе по правилу %s просит выбрать другое время и заново запрашивает дни и слоты',
+    async (code) => {
+      const { fetchMock } = bookingApi(() =>
+        Response.json({ code, message: 'Старт недоступен' }, { status: 422 }),
+      )
+      const user = userEvent.setup()
+      const router = renderAt('/book/consultation?date=2026-12-14')
+
+      await chooseSlotAndFill(user, { name: 'Анна', email: 'anna@example.com' })
+      await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Это время уже недоступно, выберите другое',
+      )
+      await waitFor(() =>
+        expect(requestsTo(fetchMock, '/api/event-types/consultation/slots')).toHaveLength(2),
+      )
+      expect(requestsTo(fetchMock, '/api/event-types/consultation/days')).toHaveLength(2)
+      expect(await screen.findByRole('list', { name: 'Свободное время' })).toBeDefined()
+      expect(screen.queryByRole('form', { name: 'Запись на звонок' })).toBeNull()
+      expect(router.state.location.search).toBe('?date=2026-12-14')
+    },
+  )
+
+  it('при validation_error показывает тексты у полей имени и email и сохраняет ввод', async () => {
+    bookingApi(() =>
+      Response.json(
+        {
+          code: 'validation_error',
+          message: 'Не проходит схему',
+          fields: [
+            { field: 'guestName', message: 'Не проходит схему: пробелы' },
+            { field: 'guestEmail', message: 'Не проходит схему: шаблон' },
+          ],
+        },
+        { status: 422 },
+      ),
+    )
+    const user = userEvent.setup()
+    renderAt('/book/consultation?date=2026-12-14')
+
+    await chooseSlotAndFill(user, { name: '   ', email: 'anna@example' })
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    const name = await screen.findByRole('textbox', { name: 'Имя', description: 'Введите имя' })
+    const email = screen.getByRole('textbox', {
+      name: 'Email',
+      description: 'Введите email в формате name@example.com',
+    })
+    expect((name as HTMLInputElement).value).toBe('   ')
+    expect((email as HTMLInputElement).value).toBe('anna@example')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it.each([
+    [
+      'неизвестный код',
+      () => Response.json({ code: 'teapot', message: 'Неизвестно' }, { status: 418 }),
+    ],
+    [
+      'сеть не ответила',
+      () => {
+        throw new TypeError('Failed to fetch')
+      },
+    ],
+  ])('показывает общий текст у формы: %s', async (_reason, book) => {
+    bookingApi(book)
+    const user = userEvent.setup()
+    renderAt('/book/consultation?date=2026-12-14')
+
+    await chooseSlotAndFill(user, { name: 'Анна', email: 'anna@example.com' })
+    await user.click(screen.getByRole('button', { name: 'Записаться' }))
+
+    const form = screen.getByRole('form', { name: 'Запись на звонок' })
+    expect((await within(form).findByRole('alert')).textContent).toBe(
+      'Что-то пошло не так. Попробуйте ещё раз',
+    )
+    expect((screen.getByRole('textbox', { name: 'Имя' }) as HTMLInputElement).value).toBe('Анна')
   })
 })
 

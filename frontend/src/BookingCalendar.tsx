@@ -11,6 +11,8 @@ import { errorText, GENERIC_ERROR_TEXT } from './error-text'
 import { formatDay } from './time-format'
 
 type BookingWindowDay = components['schemas']['BookingWindowDay']
+type Booking = components['schemas']['Booking']
+type ErrorCode = components['schemas']['ErrorCode']
 
 type WindowDaysState =
   | { status: 'loading' }
@@ -19,10 +21,35 @@ type WindowDaysState =
 
 const DATE_PARAM = 'date'
 
-/** Дни окна записи типа встречи. Компонент пересоздаётся с новым `eventTypeId`. */
-export function BookingCalendar({ eventTypeId }: { eventTypeId: string }) {
+/**
+ * Дни окна записи типа встречи, слоты выбранного дня и форма записи.
+ * Компонент пересоздаётся с новым `eventTypeId`. `onBooked` получает созданное бронирование.
+ */
+export function BookingCalendar({
+  eventTypeId,
+  onBooked,
+}: {
+  eventTypeId: string
+  onBooked: (booking: Booking) => void
+}) {
   const { state, reload } = useWindowDays(eventTypeId)
   const [searchParams, setSearchParams] = useSearchParams()
+  // Текст после отказа в записи и счётчик, который пересоздаёт слоты дня с новым запросом.
+  const [notice, setNotice] = useState<string>()
+  const [slotsVersion, setSlotsVersion] = useState(0)
+
+  // Старт стал недоступен, пока страница была открыта: гость видит текст,
+  // а дни и слоты запрашиваются заново. Выбранный день остаётся.
+  function startUnavailable(code: ErrorCode) {
+    setNotice(errorText(code))
+    reload()
+    setSlotsVersion((current) => current + 1)
+  }
+
+  function selectDay(date: string) {
+    setNotice(undefined)
+    setSearchParams({ [DATE_PARAM]: date })
+  }
 
   // День вышел из окна, пока страница была открыта: дни запрашиваются заново,
   // а выбор дня снимается без сообщения об ошибке.
@@ -58,19 +85,22 @@ export function BookingCalendar({ eventTypeId }: { eventTypeId: string }) {
                   type="button"
                   disabled={!hasFreeSlots}
                   aria-pressed={date === selected}
-                  onClick={() => setSearchParams({ [DATE_PARAM]: date })}
+                  onClick={() => selectDay(date)}
                 >
                   {formatDay(date)}
                 </button>
               </li>
             ))}
           </ul>
+          {notice !== undefined && <p role="alert">{notice}</p>}
           {selected !== undefined && (
             <DaySlots
-              key={selected}
+              key={`${selected}/${slotsVersion}`}
               eventTypeId={eventTypeId}
               date={selected}
               onOutsideWindow={deselectDayOutsideWindow}
+              onBooked={onBooked}
+              onStartUnavailable={startUnavailable}
             />
           )}
         </>

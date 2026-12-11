@@ -4,11 +4,14 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { api } from './api/client'
 import type { components } from './api/schema'
+import { BookingForm } from './BookingForm'
 import { errorText, GENERIC_ERROR_TEXT } from './error-text'
 import { useOwnerProfile } from './owner-profile'
 import { formatTime, timeZoneLabel } from './time-format'
 
 type Slot = components['schemas']['Slot']
+type Booking = components['schemas']['Booking']
+type ErrorCode = components['schemas']['ErrorCode']
 
 type DaySlotsState =
   | { status: 'loading' }
@@ -17,21 +20,28 @@ type DaySlotsState =
   | { status: 'loaded'; slots: Slot[] }
 
 /**
- * Свободные старты дня `date`. Компонент пересоздаётся с новым днём.
+ * Свободные старты дня `date` и форма записи на выбранный старт. Компонент
+ * пересоздаётся с новым днём и когда слоты нужно запросить заново.
  * `onOutsideWindow` вызывается, если день вышел из окна записи, пока страница
  * была открыта: календарь тогда сам обновляет дни и снимает выбор дня.
+ * `onBooked` и `onStartUnavailable` — исходы отправки формы (см. `BookingForm`).
  */
 export function DaySlots({
   eventTypeId,
   date,
   onOutsideWindow,
+  onBooked,
+  onStartUnavailable,
 }: {
   eventTypeId: string
   date: string
   onOutsideWindow: () => void
+  onBooked: (booking: Booking) => void
+  onStartUnavailable: (code: ErrorCode) => void
 }) {
   const state = useDaySlots(eventTypeId, date, onOutsideWindow)
   const profile = useOwnerProfile()
+  const [chosen, setChosen] = useState<string>()
 
   // Без пояса владельца время показать нельзя.
   if (profile.status === 'failed') {
@@ -63,10 +73,27 @@ export function DaySlots({
           <ul aria-label="Свободное время">
             {state.slots.map(({ start }) => (
               <li key={start}>
-                <time dateTime={start}>{formatTime(start, profile.profile.timeZone)}</time>
+                <button
+                  type="button"
+                  aria-pressed={start === chosen}
+                  onClick={() => setChosen(start)}
+                >
+                  <time dateTime={start}>{formatTime(start, profile.profile.timeZone)}</time>
+                </button>
               </li>
             ))}
           </ul>
+          {chosen !== undefined && (
+            // Новый старт — пустая форма: ошибки прежнего старта к нему не относятся.
+            <BookingForm
+              key={chosen}
+              eventTypeId={eventTypeId}
+              start={chosen}
+              timeZone={profile.profile.timeZone}
+              onBooked={onBooked}
+              onStartUnavailable={onStartUnavailable}
+            />
+          )}
         </>
       )
   }

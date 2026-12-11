@@ -3,9 +3,11 @@ import { Link, useParams } from 'react-router'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
 import { BookingCalendar } from '../BookingCalendar'
+import { BookingConfirmation } from '../BookingConfirmation'
 import { errorText, GENERIC_ERROR_TEXT } from '../error-text'
 
 type EventType = components['schemas']['EventType']
+type Booking = components['schemas']['Booking']
 
 type EventTypeState =
   | { status: 'loading' }
@@ -64,6 +66,8 @@ function useEventType(eventTypeId: string): EventTypeState {
 
 function EventTypeContent({ eventTypeId }: { eventTypeId: string }) {
   const state = useEventType(eventTypeId)
+  // Подтверждение — состояние этой же страницы: после перезагрузки оно не восстанавливается.
+  const [booking, setBooking] = useState<Booking>()
   switch (state.status) {
     case 'loading':
       return <p>Загружаем тип встречи…</p>
@@ -78,7 +82,11 @@ function EventTypeContent({ eventTypeId }: { eventTypeId: string }) {
           {/* Длительность кратна 15, поэтому форма слова всегда «минут». */}
           <p>{state.eventType.durationMinutes} минут</p>
           {state.eventType.description !== '' && <p>{state.eventType.description}</p>}
-          <BookingCalendar eventTypeId={state.eventType.id} />
+          {booking === undefined ? (
+            <BookingCalendar eventTypeId={state.eventType.id} onBooked={setBooking} />
+          ) : (
+            <BookingConfirmation booking={booking} eventTypeTitle={state.eventType.title} />
+          )}
         </>
       )
   }
