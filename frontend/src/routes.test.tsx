@@ -42,18 +42,20 @@ function stubApi(respond: (path: string, request: Request) => Response | Promise
 
 // Ответы API по умолчанию: профиль владельца, список типов встреч, тип встречи по id
 // из того же списка, дни окна записи `days` и слоты дня `slots(date)` любого типа
-// из списка (типа нет в списке — 404 `not_found`, как у сервера). Для слотов нужен
-// сам запрос: день приходит параметром `date`.
+// из списка (типа нет в списке — 404 `not_found`, как у сервера), предстоящие встречи
+// `bookings`. Для слотов нужен сам запрос: день приходит параметром `date`.
 function apiResponses({
   eventTypes = [],
   profile = () => Response.json(PROFILE),
   days = WINDOW_DAYS,
   slots = () => [],
+  bookings = [],
 }: {
   eventTypes?: EventType[]
   profile?: () => Response
   days?: BookingWindowDay[]
   slots?: (date: string) => Slot[]
+  bookings?: Booking[]
 } = {}) {
   return (path: string, request?: Request) => {
     switch (path) {
@@ -61,6 +63,8 @@ function apiResponses({
         return profile()
       case '/api/event-types':
         return Response.json(eventTypes)
+      case '/api/owner/bookings':
+        return Response.json(bookings)
     }
     const match = EVENT_TYPE_PATH.exec(path)
     if (match !== null) {
@@ -851,6 +855,113 @@ describe('Навигация между гостем и Разделом вла�
 
     expect(screen.getByRole('heading', { level: 1, name: 'Календарь звонков' })).toBeDefined()
   })
+})
+
+describe('Предстоящие встречи', () => {
+  const CONSULTATION: EventType = {
+    id: 'consultation',
+    title: 'Консультация',
+    description: '',
+    durationMinutes: 60,
+  }
+  const SHORT_CALL: EventType = {
+    id: 'short-call',
+    title: 'Короткий звонок',
+    description: '',
+    durationMinutes: 30,
+  }
+  // Пятница 10:00–11:00 и понедельник 17:30–18:00 по Москве, в порядке из API.
+  const BOOKINGS: Booking[] = [
+    {
+      id: '3f1c2a4e-0b7d-4c6e-9a51-2d8e7f6a5b41',
+      eventTypeId: 'consultation',
+      start: '2026-12-11T07:00:00Z',
+      end: '2026-12-11T08:00:00Z',
+      guestName: 'Анна',
+      guestEmail: 'anna@example.com',
+    },
+    {
+      id: '9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
+      eventTypeId: 'short-call',
+      start: '2026-12-14T14:30:00Z',
+      end: '2026-12-14T15:00:00Z',
+      guestName: 'Борис',
+      guestEmail: 'boris@example.com',
+    },
+  ]
+
+  function meetings() {
+    return within(screen.getByRole('list', { name: 'Встречи' })).getAllByRole('listitem')
+  }
+
+  it('показывает встречи по порядку: день, время в поясе владельца, тип, имя и email', async () => {
+    const fetchMock = stubApi(
+      apiResponses({ eventTypes: [CONSULTATION, SHORT_CALL], bookings: BOOKINGS }),
+    )
+    renderAt('/owner/bookings')
+
+    await screen.findByRole('list', { name: 'Встречи' })
+    const [first, second] = meetings()
+    expect(meetings()).toHaveLength(2)
+    expect(within(first).getByText('Консультация')).toBeDefined()
+    expect(within(first).getByText('пятница, 11 декабря')).toBeDefined()
+    expect(within(first).getByText('10:00–11:00, Москва (GMT+3)')).toBeDefined()
+    expect(within(first).getByText('Анна')).toBeDefined()
+    expect(within(first).getByText('anna@example.com')).toBeDefined()
+    expect(within(second).getByText('Короткий звонок')).toBeDefined()
+    expect(within(second).getByText('понедельник, 14 декабря')).toBeDefined()
+    expect(within(second).getByText('17:30–18:00, Москва (GMT+3)')).toBeDefined()
+    expect(within(second).getByText('Борис')).toBeDefined()
+    expect(within(second).getByText('boris@example.com')).toBeDefined()
+    expect(requestsTo(fetchMock, '/api/owner/bookings')).toHaveLength(1)
+    expect(requestsTo(fetchMock, '/api/event-types')).toHaveLength(1)
+  })
+
+  it('без встреч говорит, что предстоящих встреч нет', async () => {
+    renderAt('/owner/bookings')
+
+    expect(await screen.findByText('Предстоящих встреч нет')).toBeDefined()
+    expect(screen.queryByRole('list', { name: 'Встречи' })).toBeNull()
+  })
+
+  it('без профиля владельца время не показывает, а показывает общий текст об ошибке', async () => {
+    const fetchMock = stubApi(
+      apiResponses({
+        eventTypes: [CONSULTATION, SHORT_CALL],
+        bookings: BOOKINGS,
+        profile: () =>
+          Response.json({ code: 'internal_error', message: 'Внутренняя ошибка' }, { status: 500 }),
+      }),
+    )
+    renderAt('/owner/bookings')
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Что-то пошло не так. Попробуйте ещё раз',
+    )
+    await waitFor(() => expect(requestsTo(fetchMock, '/api/owner/bookings')).toHaveLength(1))
+    await settleRequests()
+    expect(screen.queryByRole('list', { name: 'Встречи' })).toBeNull()
+    expect(screen.queryByText(/Москва/)).toBeNull()
+  })
+
+  it.each(['/api/owner/bookings', '/api/event-types'])(
+    'если %s ответил ошибкой, показывает общий текст об ошибке',
+    async (failing) => {
+      const responses = apiResponses({ eventTypes: [CONSULTATION], bookings: BOOKINGS })
+      stubApi((path, request) =>
+        path === failing
+          ? Response.json({ code: 'internal_error', message: 'Внутренняя ошибка' }, { status: 500 })
+          : responses(path, request),
+      )
+      renderAt('/owner/bookings')
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Что-то пошло не так. Попробуйте ещё раз',
+      )
+      await settleRequests()
+      expect(screen.queryByRole('list', { name: 'Встречи' })).toBeNull()
+    },
+  )
 })
 
 describe('Типы встреч владельца', () => {
