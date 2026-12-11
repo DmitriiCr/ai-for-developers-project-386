@@ -54,6 +54,19 @@ def owner_day_of(moment: datetime) -> date:
     return to_utc(moment).astimezone(OWNER_TIME_ZONE).date()
 
 
+def _working_hours(day: date) -> tuple[datetime, datetime] | None:
+    """Рабочие часы дня владельца — полуинтервал моментов UTC; в нерабочий день `None`."""
+    if day.weekday() not in WORKING_WEEKDAYS:
+        return None
+    return owner_local_to_utc(day, WORKING_HOURS_START), owner_local_to_utc(day, WORKING_HOURS_END)
+
+
+def _slot_within(hours: tuple[datetime, datetime], start: datetime, duration: timedelta) -> bool:
+    """Слот `[start, start + duration)` целиком внутри рабочих часов `hours`."""
+    opening, closing = hours
+    return opening <= start and start + duration <= closing
+
+
 def day_starts(day: date, duration_minutes: int) -> list[datetime]:
     """Календарный день владельца и длительность → все старты дня по возрастанию, в UTC.
 
@@ -61,14 +74,14 @@ def day_starts(day: date, duration_minutes: int) -> list[datetime]:
     часов. В нерабочий день стартов нет. Бронирования, «сейчас» и окно записи функция
     не учитывает. Длительность ограничивает контракт на входе API.
     """
-    if day.weekday() not in WORKING_WEEKDAYS:
+    hours = _working_hours(day)
+    if hours is None:
         return []
     duration = timedelta(minutes=duration_minutes)
     # Пояс владельца не переходит на летнее время, поэтому шаг в UTC равен шагу по его часам.
-    start = owner_local_to_utc(day, WORKING_HOURS_START)
-    working_end = owner_local_to_utc(day, WORKING_HOURS_END)
+    start, _ = hours
     starts: list[datetime] = []
-    while start + duration <= working_end:
+    while _slot_within(hours, start, duration):
         starts.append(start)
         start += GRID_STEP
     return starts
@@ -81,9 +94,9 @@ def grid_and_hours_error(
 
     Порядок причин — из docs/product-rules.md, «Ошибки API»: сначала сетка (время по
     поясу владельца кратно шагу от полуночи, секунды и доли секунды нулевые), затем
-    рабочий день и рабочие часы для слота `[старт, старт + длительность)`. Проверка
-    принимает ровно старты из `day_starts` их календарного дня. Момент без смещения —
-    `ValueError`.
+    рабочий день и рабочие часы для слота `[старт, старт + длительность)`. Рабочие часы
+    и вмещение слота — те же, что у `day_starts`, поэтому проверка принимает ровно его
+    старты. Момент без смещения — `ValueError`.
     """
     start = to_utc(start)
     day = owner_day_of(start)
@@ -91,10 +104,7 @@ def grid_and_hours_error(
     # Остаток от деления на шаг включает секунды и микросекунды.
     if (start - midnight) % GRID_STEP:
         return ErrorCode.start_off_grid
-    if (
-        day.weekday() not in WORKING_WEEKDAYS
-        or start < owner_local_to_utc(day, WORKING_HOURS_START)
-        or start + timedelta(minutes=duration_minutes) > owner_local_to_utc(day, WORKING_HOURS_END)
-    ):
+    hours = _working_hours(day)
+    if hours is None or not _slot_within(hours, start, timedelta(minutes=duration_minutes)):
         return ErrorCode.outside_working_hours
     return None
