@@ -1,30 +1,21 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { api } from './api/client'
+import type { components } from './api/schema'
+import { useApiRequest } from './api-request'
 import { OwnerProfileContext, type OwnerProfileState } from './owner-profile'
+
+type OwnerProfile = components['schemas']['OwnerProfile']
 
 /** Запрашивает профиль владельца один раз и отдаёт его страницам через `useOwnerProfile`. */
 export function OwnerProfileProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<OwnerProfileState>({ status: 'loading' })
-
-  useEffect(() => {
-    // Ответ, пришедший после размонтирования, не применяется.
-    let active = true
-    api.GET('/api/profile').then(
-      ({ data }) => {
-        if (active) {
-          setState(data === undefined ? { status: 'failed' } : { status: 'loaded', profile: data })
-        }
-      },
-      () => {
-        if (active) {
-          setState({ status: 'failed' })
-        }
-      },
-    )
-    return () => {
-      active = false
-    }
-  }, [])
+  const { state } = useApiRequest<OwnerProfile, OwnerProfileState>({
+    key: '',
+    initial: { status: 'loading' },
+    request: () => api.GET('/api/profile'),
+    data: (profile) => ({ status: 'loaded', profile }),
+    // Любая ошибка и ошибка сети: страницы без профиля показывают общий текст.
+    failure: () => ({ status: 'failed' }),
+  })
 
   return <OwnerProfileContext value={state}>{children}</OwnerProfileContext>
 }

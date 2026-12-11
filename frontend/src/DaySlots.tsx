@@ -1,11 +1,12 @@
 // Свободные слоты выбранного дня на Странице типа встречи.
 // docs/product-rules.md, «Страница типа встречи», «Показ слотов».
 // Время — в поясе владельца из Профиля владельца, пояс браузера не участвует.
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useState } from 'react'
 import { api } from './api/client'
 import type { components } from './api/schema'
+import { useApiRequest } from './api-request'
 import { BookingForm } from './BookingForm'
-import { errorText, GENERIC_ERROR_TEXT } from './error-text'
+import { failureText, GENERIC_ERROR_TEXT } from './error-text'
 import { useOwnerProfile } from './owner-profile'
 import { formatTime, timeZoneLabel } from './time-format'
 
@@ -107,41 +108,20 @@ function useDaySlots(
   date: string,
   onOutsideWindow: () => void,
 ): DaySlotsState {
-  const [state, setState] = useState<DaySlotsState>({ status: 'loading' })
-  const outsideWindow = useEffectEvent(onOutsideWindow)
-
-  useEffect(() => {
-    // Ответ, пришедший после ухода со страницы или выбора другого дня, не применяется.
-    let active = true
-    api
-      .GET('/api/event-types/{eventTypeId}/slots', {
+  return useApiRequest<Slot[], DaySlotsState>({
+    key: `${eventTypeId}?date=${date}`,
+    initial: { status: 'loading' },
+    request: () =>
+      api.GET('/api/event-types/{eventTypeId}/slots', {
         params: { path: { eventTypeId }, query: { date } },
-      })
-      .then(
-        ({ data, error }) => {
-          if (!active) {
-            return
-          }
-          if (data !== undefined) {
-            setState({ status: 'loaded', slots: data })
-          } else if (error.code === 'outside_booking_window') {
-            setState({ status: 'outsideWindow' })
-            outsideWindow()
-          } else {
-            setState({ status: 'failed', text: errorText(error.code) })
-          }
-        },
-        () => {
-          if (active) {
-            // Сеть не ответила: кода ошибки нет.
-            setState({ status: 'failed', text: GENERIC_ERROR_TEXT })
-          }
-        },
-      )
-    return () => {
-      active = false
-    }
-  }, [eventTypeId, date])
-
-  return state
+      }),
+    data: (slots) => ({ status: 'loaded', slots }),
+    failure: (error) => {
+      if (error?.code === 'outside_booking_window') {
+        onOutsideWindow()
+        return { status: 'outsideWindow' }
+      }
+      return { status: 'failed', text: failureText(error) }
+    },
+  }).state
 }

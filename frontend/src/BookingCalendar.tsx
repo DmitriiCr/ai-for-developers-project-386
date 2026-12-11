@@ -2,12 +2,13 @@
 // и под календарём слоты выбранного дня.
 // docs/product-rules.md, «Страница типа встречи», «Окно записи», «Показ слотов».
 // «Сегодня» календарь не вычисляет: дни окна отдаёт сервер.
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from './api/client'
 import type { components } from './api/schema'
+import { useApiRequest } from './api-request'
 import { DaySlots } from './DaySlots'
-import { errorText, GENERIC_ERROR_TEXT } from './error-text'
+import { errorText, failureText } from './error-text'
 import { formatDay } from './time-format'
 
 type BookingWindowDay = components['schemas']['BookingWindowDay']
@@ -123,34 +124,12 @@ export function BookingCalendar({
  * а до ответа на экране остаются прежние дни.
  */
 function useWindowDays(eventTypeId: string): { state: WindowDaysState; reload: () => void } {
-  const [state, setState] = useState<WindowDaysState>({ status: 'loading' })
-  const [version, setVersion] = useState(0)
-
-  useEffect(() => {
-    // Ответ, пришедший после ухода со страницы или после нового запроса, не применяется.
-    let active = true
-    api.GET('/api/event-types/{eventTypeId}/days', { params: { path: { eventTypeId } } }).then(
-      ({ data, error }) => {
-        if (active) {
-          setState(
-            data === undefined
-              ? { status: 'failed', text: errorText(error.code) }
-              : { status: 'loaded', days: data },
-          )
-        }
-      },
-      () => {
-        if (active) {
-          // Сеть не ответила: кода ошибки нет.
-          setState({ status: 'failed', text: GENERIC_ERROR_TEXT })
-        }
-      },
-    )
-    return () => {
-      active = false
-    }
-  }, [eventTypeId, version])
-
-  const reload = useCallback(() => setVersion((current) => current + 1), [])
-  return { state, reload }
+  return useApiRequest<BookingWindowDay[], WindowDaysState>({
+    key: eventTypeId,
+    initial: { status: 'loading' },
+    request: () =>
+      api.GET('/api/event-types/{eventTypeId}/days', { params: { path: { eventTypeId } } }),
+    data: (days) => ({ status: 'loaded', days }),
+    failure: (error) => ({ status: 'failed', text: failureText(error) }),
+  })
 }

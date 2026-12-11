@@ -7,6 +7,11 @@ type ErrorCode = components['schemas']['ErrorCode']
 /** Общий текст об ошибке: неожиданный сбой, ошибка сети или код без своего текста. */
 export const GENERIC_ERROR_TEXT = 'Что-то пошло не так. Попробуйте ещё раз'
 
+/** Текст ошибки загрузки: по `code` ответа API, а без ответа (ошибка сети) — общий. */
+export function failureText(error?: { code: ErrorCode }): string {
+  return error === undefined ? GENERIC_ERROR_TEXT : errorText(error.code)
+}
+
 /**
  * Текст ошибки API по её `code`, а для поля формы — по `code` и `field`.
  * `switch` идёт по union кодов из контракта: новый код без ветки не пройдёт `tsc`.

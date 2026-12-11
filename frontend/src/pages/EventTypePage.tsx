@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
+import { useApiRequest } from '../api-request'
 import { BookingCalendar } from '../BookingCalendar'
 import { BookingConfirmation } from '../BookingConfirmation'
-import { errorText, GENERIC_ERROR_TEXT } from '../error-text'
+import { failureText } from '../error-text'
 
 type EventType = components['schemas']['EventType']
 type Booking = components['schemas']['Booking']
@@ -29,39 +30,18 @@ export function EventTypePage() {
 }
 
 function useEventType(eventTypeId: string): EventTypeState {
-  const [state, setState] = useState<EventTypeState>({ status: 'loading' })
-
-  useEffect(() => {
-    // Ответ, пришедший после ухода со страницы, не применяется.
-    let active = true
-    api.GET('/api/event-types/{eventTypeId}', { params: { path: { eventTypeId } } }).then(
-      ({ data, error }) => {
-        if (!active) {
-          return
-        }
-        if (data !== undefined) {
-          setState({ status: 'loaded', eventType: data })
-        } else if (error.code === 'not_found' || error.code === 'validation_error') {
-          // У операции один параметр, поэтому `validation_error` — id не по формату:
-          // такого типа встречи быть не может.
-          setState({ status: 'notFound' })
-        } else {
-          setState({ status: 'failed', text: errorText(error.code) })
-        }
-      },
-      () => {
-        if (active) {
-          // Сеть не ответила: кода ошибки нет.
-          setState({ status: 'failed', text: GENERIC_ERROR_TEXT })
-        }
-      },
-    )
-    return () => {
-      active = false
-    }
-  }, [eventTypeId])
-
-  return state
+  return useApiRequest<EventType, EventTypeState>({
+    key: eventTypeId,
+    initial: { status: 'loading' },
+    request: () => api.GET('/api/event-types/{eventTypeId}', { params: { path: { eventTypeId } } }),
+    data: (eventType) => ({ status: 'loaded', eventType }),
+    failure: (error) =>
+      // У операции один параметр, поэтому `validation_error` — id не по формату:
+      // такого типа встречи быть не может.
+      error?.code === 'not_found' || error?.code === 'validation_error'
+        ? { status: 'notFound' }
+        : { status: 'failed', text: failureText(error) },
+  }).state
 }
 
 function EventTypeContent({ eventTypeId }: { eventTypeId: string }) {

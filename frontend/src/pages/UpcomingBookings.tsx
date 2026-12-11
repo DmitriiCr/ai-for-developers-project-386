@@ -1,9 +1,9 @@
 // Предстоящие встречи: docs/product-rules.md, «Предстоящие встречи».
 // Время — в поясе владельца из Профиля владельца, пояс браузера не участвует.
-import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
-import { errorText, GENERIC_ERROR_TEXT } from '../error-text'
+import { useApiRequest } from '../api-request'
+import { failureText, GENERIC_ERROR_TEXT } from '../error-text'
 import { useEventTypes } from '../event-types'
 import { useOwnerProfile } from '../owner-profile'
 import { formatDay, formatTime, ownerDayOf, timeZoneLabel } from '../time-format'
@@ -79,32 +79,11 @@ function UpcomingBookingsContent() {
 
 /** Предстоящие встречи из `GET /api/owner/bookings`, порядок — как отдал сервер. */
 function useUpcomingBookings(): BookingsState {
-  const [state, setState] = useState<BookingsState>({ status: 'loading' })
-
-  useEffect(() => {
-    // Ответ, пришедший после ухода со страницы, не применяется.
-    let active = true
-    api.GET('/api/owner/bookings').then(
-      ({ data, error }) => {
-        if (active) {
-          setState(
-            data === undefined
-              ? { status: 'failed', text: errorText(error.code) }
-              : { status: 'loaded', bookings: data },
-          )
-        }
-      },
-      () => {
-        if (active) {
-          // Сеть не ответила: кода ошибки нет.
-          setState({ status: 'failed', text: GENERIC_ERROR_TEXT })
-        }
-      },
-    )
-    return () => {
-      active = false
-    }
-  }, [])
-
-  return state
+  return useApiRequest<Booking[], BookingsState>({
+    key: '',
+    initial: { status: 'loading' },
+    request: () => api.GET('/api/owner/bookings'),
+    data: (bookings) => ({ status: 'loaded', bookings }),
+    failure: (error) => ({ status: 'failed', text: failureText(error) }),
+  }).state
 }
