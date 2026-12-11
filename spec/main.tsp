@@ -194,11 +194,12 @@ interface EventTypes {
 @tag("guest")
 interface Bookings {
   /**
-   * Забронировать слот: 422 `validation_error`, `event_type_not_found`, `outside_booking_window`, `start_in_past`, `start_off_grid`, `outside_working_hours`. См. docs/product-rules.md, «Бронирование».
+   * Забронировать слот: 422 `validation_error`, `event_type_not_found`, `outside_booking_window`, `start_in_past`, `start_off_grid`, `outside_working_hours`; 409 `slot_taken` — слот пересекается с бронированием любого типа встречи. См. docs/product-rules.md, «Бронирование», «Показ слотов».
    * @param booking Тип встречи, старт, имя и email гостя.
    */
   @post create(@body booking: BookingRequest):
     | Created<Booking>
+    | ConflictError
     | UnprocessableError
     | ApiError;
 }

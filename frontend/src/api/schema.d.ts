@@ -13,7 +13,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Забронировать слот: 422 `validation_error`, `event_type_not_found`, `outside_booking_window`, `start_in_past`, `start_off_grid`, `outside_working_hours`. См. docs/product-rules.md, «Бронирование». */
+        /** @description Забронировать слот: 422 `validation_error`, `event_type_not_found`, `outside_booking_window`, `start_in_past`, `start_off_grid`, `outside_working_hours`; 409 `slot_taken` — слот пересекается с бронированием любого типа встречи. См. docs/product-rules.md, «Бронирование», «Показ слотов». */
         post: operations["Bookings_create"];
         delete?: never;
         options?: never;
@@ -272,6 +272,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Booking"];
+                };
+            };
+            /** @description Ошибка 409: запрос противоречит уже сохранённым данным. См. docs/product-rules.md, «Ошибки API». */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Ошибка 422: данные не проходят схему или правило продукта. См. docs/product-rules.md, «Ошибки API». */
