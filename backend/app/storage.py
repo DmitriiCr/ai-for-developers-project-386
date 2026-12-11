@@ -40,6 +40,11 @@ class Storage:
             self._event_types[event_type.id] = event_type
             return True
 
+    def list_bookings(self) -> list[Booking]:
+        """Снимок всех бронирований всех типов встреч, без порядка."""
+        with self._lock:
+            return list(self._bookings)
+
     def create_booking(self, booking: Booking) -> None:
         """Сохранить бронирование под блокировкой хранилища.
 

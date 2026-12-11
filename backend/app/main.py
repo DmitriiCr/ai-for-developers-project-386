@@ -13,7 +13,13 @@ from starlette.routing import Match, Mount
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
-from app.booking_rules import booking_start_error, free_starts, slot_end, window_days
+from app.booking_rules import (
+    booking_start_error,
+    free_starts,
+    slot_end,
+    upcoming_bookings,
+    window_days,
+)
 from app.errors import ApiFailure, error_responses, install_error_handlers
 from app.generated.models import (
     Booking,
@@ -189,6 +195,16 @@ def create_event_type(event_type: EventType, storage: StorageDep) -> EventType:
             f"Тип встречи с идентификатором «{event_type.id}» уже есть",
         )
     return event_type
+
+
+@api.get(
+    "/owner/bookings",
+    operation_id="OwnerBookings_list",
+    tags=["owner"],
+    responses=error_responses(),
+)
+def list_upcoming_bookings(storage: StorageDep, now: NowDep) -> list[Booking]:
+    return upcoming_bookings(storage.list_bookings(), now)
 
 
 class SpaStaticFiles(StaticFiles):

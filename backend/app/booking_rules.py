@@ -1,14 +1,15 @@
-"""Правила записи: окно записи и свободные старты (docs/product-rules.md, «Окно записи»,
-«Показ слотов»).
+"""Правила записи: окно записи, свободные старты и предстоящие встречи
+(docs/product-rules.md, «Окно записи», «Показ слотов», «Предстоящие встречи»).
 
 Все функции чистые и получают «сейчас» аргументом `now` (ADR 0006): модуль часов не
 читает. Календарные дни и старты считает модуль времени владельца.
 """
 
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from typing import Final, Literal, NamedTuple
 
-from app.generated.models import ErrorCode
+from app.generated.models import Booking, ErrorCode
 from app.owner_time import day_starts, grid_and_hours_error, owner_day_of, to_utc
 
 BOOKING_WINDOW_DAYS: Final = 14
@@ -68,6 +69,14 @@ def window_days(duration_minutes: int, now: datetime) -> list[WindowDay]:
         WindowDay(day, has_free_slots=bool(_future_starts(day, duration_minutes, now)))
         for day in booking_window(now)
     ]
+
+
+def upcoming_bookings(bookings: Iterable[Booking], now: datetime) -> list[Booking]:
+    """Бронирования, которые ещё не закончились (`end > now`), по возрастанию старта.
+
+    Идущая встреча (`start <= now < end`) в списке остаётся.
+    """
+    return sorted((item for item in bookings if item.end > now), key=lambda item: item.start)
 
 
 def _future_starts(day: date, duration_minutes: int, now: datetime) -> list[datetime]:
