@@ -44,8 +44,23 @@ local fast = new Mapping<String, Step> {
   ["oxlint"] {
     dir = "frontend"
     glob = List("**/*.ts", "**/*.tsx")
-    // Oxlint по умолчанию выходит с кодом 0 на предупреждениях.
-    check = "pnpm exec oxlint --deny-warnings {{files}}"
+    // Oxlint по умолчанию выходит с кодом 0 на предупреждениях. Без
+    // --no-error-on-unmatched-pattern коммит, где из TS-файлов изменён только
+    // сгенерированный src/api/schema.d.ts (он в ignorePatterns), падает.
+    check = "pnpm exec oxlint --deny-warnings --no-error-on-unmatched-pattern {{files}}"
+  }
+
+  // Браузерные тесты: TypeScript + Playwright, те же форматтер и линтер.
+  ["oxfmt-e2e"] {
+    dir = "e2e"
+    glob = List("**/*.ts", "**/*.json")
+    check = "pnpm exec oxfmt --check --no-error-on-unmatched-pattern {{files}}"
+    fix = "pnpm exec oxfmt --no-error-on-unmatched-pattern {{files}}"
+  }
+  ["oxlint-e2e"] {
+    dir = "e2e"
+    glob = List("**/*.ts")
+    check = "pnpm exec oxlint --deny-warnings --no-error-on-unmatched-pattern {{files}}"
   }
 
   // Бэкенд: Python + FastAPI.
@@ -70,6 +85,10 @@ local all = (fast) {
   ["tsc"] {
     glob = frontendSources
     check = "pnpm --filter @call-booking/frontend run --silent typecheck"
+  }
+  ["tsc-e2e"] {
+    glob = List("e2e/**/*.ts", "e2e/**/*.json")
+    check = "pnpm --filter @call-booking/e2e run --silent typecheck"
   }
   ["vitest"] {
     glob = frontendSources

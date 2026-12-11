@@ -39,6 +39,6 @@ describe('formatDay', () => {
 describe('timeZoneLabel', () => {
   // Подпись строит ICU; закреплена для Node из mise.toml.
   it('подписывает пояс общим именем и смещением, вычисленными из IANA-имени', () => {
-    expect(timeZoneLabel(OWNER_ZONE)).toBe('Москва (GMT+3)')
+    expect(timeZoneLabel(OWNER_ZONE)).toBe('Москва, стандартное время (GMT+3)')
   })
 })

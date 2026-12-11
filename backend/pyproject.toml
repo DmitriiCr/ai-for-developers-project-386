@@ -16,7 +16,9 @@ dev = [
     "datamodel-code-generator>=0.107.0",
     "deptry>=0.25.1",
     "httpx2>=2.17.0",
+    "jsonschema>=4.26.0",
     "pytest>=9.2.0",
+    "pyyaml>=6.0.4",
     "ruff>=0.17.6",
     "ty>=1.0.0",
 ]
@@ -67,3 +69,9 @@ custom-file-header = "# Code generated from openapi/openapi.yaml by mise run gen
 # Моменты только со смещением: docs/product-rules.md, «Время и часовой пояс», ADR 0002.
 # Это значение по умолчанию для pydantic_v2, явная настройка закрепляет поведение.
 output-datetime-class = "AwareDatetime"
+# Без приведения типов: "60" и 60.0 — не целое, 1 — не строка (docs/product-rules.md,
+# «Контракт API»). datetime и date здесь не перечислены: в теле JSON они строки, а строгий
+# тип Pydantic в объектах Python строку не принимает; их строгость — в app/wire_types.py.
+strict-types = ["str", "int", "float", "bool"]
+# Моменты, которые приходят в запросах: только строка RFC 3339 со смещением.
+type-overrides = { "BookingRequest.start" = "app.wire_types.Moment" }

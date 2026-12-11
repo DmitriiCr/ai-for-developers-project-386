@@ -31,6 +31,8 @@ description = "Поставить зависимости и git-хуки"
 run = [
   "pnpm install --frozen-lockfile",
   "uv sync --locked --directory backend",
+  # Браузер для `mise run e2e`. В CI он ставится с системными зависимостями (--with-deps).
+  "pnpm --filter @call-booking/e2e exec playwright install chromium",
   "hk install",
 ]
 
@@ -41,6 +43,9 @@ run = [
   "pnpm --filter @call-booking/spec run client",
   # Остальные настройки генератора — в [tool.datamodel-codegen] из backend/pyproject.toml.
   "uv run --directory backend datamodel-codegen --input ../openapi/openapi.yaml --output app/generated/models.py",
+  # Генератор пишет файл в текстовом режиме, и под Windows строки получают CRLF.
+  # Приводим к LF, как во всём репозитории (.gitattributes), чтобы generate:check был чистым.
+  '''uv run --directory backend python -c "from pathlib import Path; p = Path('app/generated/models.py'); p.write_bytes(p.read_bytes().replace(b'\r\n', b'\n'))"''',
 ]
 
 [tasks."generate:check"]
@@ -49,7 +54,10 @@ depends = ["generate"]
 run = "bash scripts/generate-check.sh"
 
 [tasks.check]
-description = "Все проверки, тот же набор, что запускает CI"
+description = "Все проверки, тот же набор, что запускает CI, включая браузерные тесты"
+# Браузерные тесты входят в общую команду проверок, но не в хук pre-push:
+# hk запускает только свои шаги, а e2e — задача mise.
+depends = ["e2e"]
 run = "hk check --all"
 
 [tasks.fix]
@@ -63,6 +71,14 @@ run = [
   "pnpm --filter @call-booking/frontend run test",
 ]
 
+[tasks.e2e]
+description = "Браузерные тесты: собрать фронтенд и запустить Playwright (нужен Chromium)"
+run = [
+  "pnpm --filter @call-booking/frontend run build",
+  # Сервер поднимает e2e/playwright.config.ts: uvicorn из backend/tests/e2e_server.py.
+  "pnpm --filter @call-booking/e2e run test",
+]
+
 [tasks."dev:backend"]
 description = "API для разработки: uvicorn с перезапуском на http://localhost:8000"
 run = "uv run --directory backend uvicorn app.main:app --reload --port 8000"
@@ -72,5 +88,5 @@ description = "Фронтенд для разработки: Vite на http://lo
 run = "pnpm --filter @call-booking/frontend run dev"
 
 [tasks."docker:smoke"]
-description = "Собрать образ, запустить с PORT=8080 и проверить /, /book, /api/event-types (нужен Docker)"
+description = "Собрать образ, запустить с PORT=8080 и проверить /, /book, /api/event-types, /api/profile (нужен Docker)"
 run = "bash scripts/docker-smoke.sh"

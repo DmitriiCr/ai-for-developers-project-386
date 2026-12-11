@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Smoke-проверка образа: собрать, запустить с PORT=8080, дождаться готовности
-# и проверить /, /book и /api/event-types. Нужен Docker. Запуск: `mise run docker:smoke`.
+# и проверить /, /book, /api/event-types и /api/profile. Нужен Docker.
+# Запуск: `mise run docker:smoke`.
 set -euo pipefail
 
 image=call-booking:smoke
@@ -49,6 +50,7 @@ expect() {
 expect / text/html
 expect /book text/html
 expect /api/event-types application/json
+expect /api/profile application/json
 
 # uvicorn должен сам завершиться по SIGTERM. Код 137 значит, что Docker не
 # дождался остановки и убил процесс по SIGKILL.

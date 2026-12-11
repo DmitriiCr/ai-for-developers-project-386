@@ -38,4 +38,6 @@ ENV PATH="/app/.venv/bin:${PATH}" \
     FRONTEND_DIST=/app/static
 EXPOSE 8080
 # exec: uvicorn становится главным процессом и сам получает SIGTERM.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}"]
+# --workers 1 явно: данные в памяти одного процесса, а без флага uvicorn берёт число
+# воркеров из WEB_CONCURRENCY, которую может выставить хостинг (ADR 0003).
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080} --workers 1"]

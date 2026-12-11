@@ -42,13 +42,15 @@ export function formatDay(day: string): string {
 }
 
 /**
- * Подпись пояса из IANA-имени: `"Europe/Moscow"` → `"Москва (GMT+3)"`.
+ * Подпись пояса из IANA-имени: `"Europe/Moscow"` → `"Москва, стандартное время (GMT+3)"`.
  * И имя, и смещение вычисляет `Intl` на текущий момент; пояс владельца
  * не переходит на летнее время, так что смещение не меняется.
+ * Имя полное (`longGeneric`): короткое Chrome отдаёт по-английски («Moscow»),
+ * в его данных ICU нет русских названий городов поясов.
  */
 export function timeZoneLabel(timeZone: string): string {
   const now = new Date()
-  return `${zoneName(now, timeZone, 'shortGeneric')} (${zoneName(now, timeZone, 'shortOffset')})`
+  return `${zoneName(now, timeZone, 'longGeneric')} (${zoneName(now, timeZone, 'shortOffset')})`
 }
 
 function zoneName(
