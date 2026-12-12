@@ -77,6 +77,8 @@
 
 Токен OAuth хранит Claude Code в своём хранилище учётных данных, в репозиторий он не попадает. Вместо `.mcp.json` можно поставить официальный плагин: `/plugin install render@claude-plugins-official`, он тоже входит через OAuth.
 
+В OpenCode тот же сервер описан в [`opencode.json`](opencode.json), тоже без ключей: OpenCode входит через OAuth сам. Выполните `opencode mcp auth render` (или `/mcps` в интерфейсе) и войдите в Render в браузере; учётные данные OpenCode хранит вне проекта. Инструкции проекта OpenCode, как и Claude Code, берёт из `AGENTS.md`.
+
 Без OAuth (другой агент или CI) используйте API-ключ из переменной окружения. Создайте ключ в [настройках аккаунта Render](https://dashboard.render.com/u/settings?add-api-key), сохраните его в `RENDER_API_KEY` и подключите сервер локально, не в проект:
 
 ```bash
