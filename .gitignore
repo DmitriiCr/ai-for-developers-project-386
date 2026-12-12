@@ -16,3 +16,7 @@ __pycache__/
 test-results/
 playwright-report/
 blob-report/
+
+# Локальные данные Claude Code: личные настройки и рабочие копии агентов.
+.claude/settings.local.json
+.claude/worktrees/
